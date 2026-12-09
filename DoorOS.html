@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoorOS</title>
+<style>
+:root{--acc:#2dd4bf;--txt:#eef1ff;--sub:#9aa3c7;--winbg:rgba(22,24,38,.92);--glass:rgba(20,22,36,.72);--line:rgba(255,255,255,.09);--hover:rgba(255,255,255,.08);--input:rgba(255,255,255,.06)}
+body.light{--txt:#111527;--sub:#5a6185;--winbg:rgba(246,247,252,.95);--glass:rgba(240,242,250,.78);--line:rgba(0,0,0,.1);--hover:rgba(0,0,0,.06);--input:rgba(0,0,0,.05)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--txt);font-family:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-size:14px;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--txt);background:var(--input);border:1px solid var(--line);border-radius:8px;padding:7px 10px;outline:none}
+input:focus,textarea:focus{border-color:var(--acc)}
+textarea,input{user-select:text}
+.small{font-size:12px;color:var(--sub)}
+.btn{background:var(--input);border:1px solid var(--line);border-radius:8px;padding:7px 14px}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--acc);color:#04121a;border-color:transparent;font-weight:600}
+.btn.pri:hover{filter:brightness(1.1)}
+.logo{color:var(--acc)}
+/* boot & lock */
+#boot{position:fixed;inset:0;background:#05060c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;z-index:100000;transition:opacity .6s}
+#boot .bl{width:90px;height:90px;animation:pulse 1.4s ease-in-out infinite}
+#boot .bar{width:46px;height:46px;border:4px solid rgba(255,255,255,.12);border-top-color:var(--acc);border-radius:50%;animation:spin 1s linear infinite}
+#boot h1{margin:0;font-weight:300;letter-spacing:6px;color:#fff}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.06);filter:drop-shadow(0 0 18px var(--acc))}}
+#lock{position:fixed;inset:0;z-index:90000;display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;cursor:pointer;background-size:cover}
+#lock::before{content:"";position:absolute;inset:0;backdrop-filter:blur(2px);background:rgba(0,0,0,.25)}
+#lock>*{position:relative}
+#lock .lt{font-size:110px;font-weight:200;line-height:1}
+#lock .ld{font-size:22px;margin-top:6px;opacity:.9}
+#lock .lh{position:absolute;bottom:60px;opacity:.75;animation:pulse 2s infinite}
+#lock .av{width:96px;height:96px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font-size:42px;color:#04121a;margin-bottom:12px}
+#lock.login .clk{display:none}#lock .lg{display:none;flex-direction:column;align-items:center;gap:12px}#lock.login .lg{display:flex}
+/* desktop */
+#desktop{position:fixed;inset:0;background-size:cover;display:none}
+#icons{position:absolute;left:10px;top:10px;bottom:80px;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;gap:4px}
+.dicon{width:84px;padding:8px 4px;border-radius:8px;text-align:center;color:#fff;text-shadow:0 1px 3px #000;font-size:12px;border:1px solid transparent}
+.dicon:hover{background:rgba(255,255,255,.1)}
+.dicon.sel{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.25)}
+.dicon .ic{font-size:34px;line-height:44px;display:block}
+#windows{position:absolute;inset:0;pointer-events:none}
+#windows>*{pointer-events:auto}
+/* taskbar */
+#taskbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);height:56px;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--glass);backdrop-filter:blur(24px) saturate(1.4);border:1px solid var(--line);border-radius:18px;z-index:50000;box-shadow:0 10px 40px rgba(0,0,0,.45);max-width:calc(100% - 20px)}
+.tbi{position:relative;width:44px;height:44px;border:0;background:transparent;border-radius:12px;font-size:22px;display:grid;place-items:center;flex:none}
+.tbi:hover{background:var(--hover)}
+.tbi.run::after{content:"";position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:6px;height:3px;border-radius:3px;background:var(--sub)}
+.tbi.act{background:var(--hover)}.tbi.act::after{width:16px;background:var(--acc)}
+.tsep{width:1px;height:28px;background:var(--line);margin:0 4px;flex:none}
+#tray{display:flex;align-items:center;gap:6px;padding:0 6px;height:44px;border-radius:12px;flex:none}
+#tray:hover{background:var(--hover)}
+#tray .ti2{font-size:13px;color:var(--sub)}
+#tclock{text-align:right;font-size:12px;line-height:1.3;min-width:72px}
+#tapps{display:flex;gap:4px;overflow:hidden}
+/* start */
+.flyout{position:absolute;bottom:76px;left:50%;transform:translateX(-50%) translateY(14px);background:var(--glass);backdrop-filter:blur(30px) saturate(1.4);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.5);z-index:60000;opacity:0;pointer-events:none;transition:.18s}
+.flyout.open{opacity:1;pointer-events:auto;transform:translateX(-50%)}
+#start{width:600px;max-width:calc(100% - 20px);padding:22px}
+#start .ss{width:100%;border-radius:20px;padding:10px 16px}
+#start h4{margin:18px 4px 8px;font-weight:600;font-size:13px}
+#sgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.sapp{border:0;background:transparent;border-radius:10px;padding:10px 2px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.sapp:hover{background:var(--hover)}
+.tile{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:24px}
+#srec{display:grid;grid-template-columns:1fr 1fr;gap:4px;min-height:40px}
+.srow{border:0;background:transparent;text-align:left;border-radius:8px;padding:8px;display:flex;gap:10px;align-items:center;overflow:hidden}
+.srow:hover{background:var(--hover)}
+.srow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sfoot{display:flex;justify-content:space-between;align-items:center;margin:18px -22px -22px;padding:12px 22px;border-top:1px solid var(--line);background:rgba(0,0,0,.12);border-radius:0 0 18px 18px}
+#sfoot .usr{display:flex;align-items:center;gap:10px}
+.av2{width:32px;height:32px;border-radius:50%;background:var(--acc);color:#04121a;display:grid;place-items:center;font-weight:700}
+#pmenu{position:absolute;right:16px;bottom:56px;background:var(--winbg);border:1px solid var(--line);border-radius:10px;padding:4px;display:none}
+#pmenu.open{display:block}
+#cal{width:330px;padding:18px;left:auto;right:10px;transform:translateY(14px)}
+#cal.open{transform:none}
+#cal .ct{font-size:40px;font-weight:300}
+#cal .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;margin-top:10px}
+#cal .cg div{padding:7px 0;border-radius:50%;font-size:12px}
+#cal .cg .h{color:var(--sub)}
+#cal .cg .td{background:var(--acc);color:#04121a;font-weight:700}
+/* windows */
+.win{position:absolute;display:flex;flex-direction:column;background:var(--winbg);backdrop-filter:blur(24px);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 50px rgba(0,0,0,.5);overflow:hidden;min-width:300px;min-height:180px;animation:wopen .16s ease-out}
+@keyframes wopen{from{transform:scale(.96);opacity:0}}
+.win.active{box-shadow:0 20px 70px rgba(0,0,0,.6),0 0 0 1px color-mix(in srgb,var(--acc) 40%,transparent)}
+.win.max{left:0!important;top:0!important;width:100%!important;height:calc(100% - 76px)!important;border-radius:0}
+.win.min{display:none}
+.tb{height:38px;display:flex;align-items:center;gap:8px;padding-left:12px;flex:none}
+.tb .tt{flex:1;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win:not(.active) .tb{opacity:.65}
+.tbtn{display:flex}
+.tbtn button{width:44px;height:38px;border:0;background:transparent;font-size:13px}
+.tbtn button:hover{background:var(--hover)}
+.tbtn .x:hover{background:#e5484d;color:#fff}
+.wb{flex:1;position:relative;overflow:auto;min-height:0}
+.rs{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;z-index:5}
+body.dragging iframe,body.dragging canvas{pointer-events:none}
+body.dragging{cursor:grabbing}
+iframe{border:0;width:100%;height:100%;display:block;background:#fff}
+/* ctx + toast */
+#ctx{position:fixed;z-index:70000;background:var(--winbg);backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:10px;padding:4px;min-width:190px;box-shadow:0 10px 30px rgba(0,0,0,.4);display:none}
+.mi{display:block;width:100%;text-align:left;border:0;background:transparent;padding:8px 12px;border-radius:6px}
+.mi:hover{background:var(--hover)}
+.msep{height:1px;background:var(--line);margin:4px}
+#toasts{position:fixed;right:14px;bottom:80px;z-index:80000;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{background:var(--winbg);backdrop-filter:blur(20px);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;padding:12px 16px;max-width:340px;box-shadow:0 8px 30px rgba(0,0,0,.4);animation:tin .2s}
+@keyframes tin{from{transform:translateX(30px);opacity:0}}
+/* explorer */
+.exp{display:flex;flex-direction:column;height:100%}
+.extb{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line);align-items:center}
+.extb button{background:transparent;border:0;border-radius:6px;padding:6px 10px}
+.extb button:hover{background:var(--hover)}
+.extb .expath{flex:1}
+.exmain{flex:1;display:flex;min-height:0}
+.exside{width:160px;border-right:1px solid var(--line);padding:8px;overflow:auto;flex:none}
+.exside button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:6px}
+.exside button:hover,.exside button.on{background:var(--hover)}
+.exgrid{flex:1;overflow:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));align-content:start;gap:4px}
+.fi{padding:10px 4px;border-radius:8px;text-align:center;font-size:12px;word-break:break-word;border:1px solid transparent}
+.fi:hover{background:var(--hover)}
+.fi.sel{background:color-mix(in srgb,var(--acc) 22%,transparent);border-color:color-mix(in srgb,var(--acc) 50%,transparent)}
+.fi .ic{font-size:36px;display:block;line-height:46px}
+.exstat{padding:6px 12px;font-size:12px;color:var(--sub);border-top:1px solid var(--line)}
+.empty{grid-column:1/-1;text-align:center;color:var(--sub);padding:40px}
+/* terminal */
+.term{height:100%;background:#0a0c14;color:#d6e2ff;font-family:"Cascadia Code",Consolas,"Fira Code",monospace;font-size:13.5px;padding:10px 12px;overflow:auto;user-select:text}
+.term div{white-space:pre-wrap;word-break:break-word;min-height:1.2em}
+.term .ok{color:#7ee787}.term .er{color:#ff7b72}.term .ac{color:var(--acc)}.term .dim{color:#7b86a8}.term .yl{color:#f2cc60}
+.tline{display:flex}
+.tps{color:#7ee787;white-space:pre}
+.tin{flex:1;background:transparent;border:0;padding:0;color:#d6e2ff;font:inherit;border-radius:0}
+/* chatbot */
+.chat{display:flex;flex-direction:column;height:100%}
+.chh{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.chm{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.bub{max-width:80%;padding:9px 13px;border-radius:16px;line-height:1.4;user-select:text;white-space:pre-wrap}
+.bub.b{background:var(--input);border:1px solid var(--line);border-bottom-left-radius:4px;align-self:flex-start}
+.bub.u{background:var(--acc);color:#04121a;border-bottom-right-radius:4px;align-self:flex-end}
+.chips{display:flex;gap:6px;padding:0 12px 8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;border-radius:14px;padding:4px 10px;font-size:12px}
+.chip:hover{background:var(--hover)}
+.chi{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.chi input{flex:1;border-radius:18px}
+.typing{color:var(--sub);font-size:12px;padding-left:4px}
+/* clock */
+.ctabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line)}
+.ctabs button{border:0;background:transparent;padding:7px 14px;border-radius:8px}
+.ctabs button.on{background:var(--hover);box-shadow:inset 0 -2px 0 var(--acc)}
+.cpane{padding:18px;display:none}.cpane.on{display:block}
+.bigt{font-size:54px;font-weight:200;font-variant-numeric:tabular-nums}
+.wrow{display:flex;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line)}
+.wrow b{font-variant-numeric:tabular-nums;font-weight:400;font-size:20px}
+/* vapor */
+.vap{display:flex;flex-direction:column;height:100%;background:#171d2b;color:#c7d5e0}
+.vtop{display:flex;align-items:center;gap:22px;padding:12px 18px;background:#0f141f}
+.vtop .vl{font-weight:800;letter-spacing:2px;color:#fff}
+.vtop button{background:transparent;border:0;font-weight:700;letter-spacing:1px;color:#8f98a0;padding:4px 0}
+.vtop button.on{color:#fff;border-bottom:2px solid var(--acc)}
+.vbody{flex:1;display:flex;min-height:0}
+.vlist{width:230px;background:#141a26;overflow:auto;padding:8px 0;flex:none}
+.vlist .li{padding:8px 14px;display:flex;gap:8px;align-items:center;cursor:pointer;font-size:13px}
+.vlist .li:hover{background:#1f2738}.vlist .li.on{background:#2a3550;color:#fff}
+.vlist .lh{padding:10px 14px 4px;font-size:11px;color:#6b7a90;letter-spacing:1px}
+.vdet{flex:1;overflow:auto}
+.vban{height:190px;display:flex;align-items:flex-end;padding:20px;font-size:40px;font-weight:800;color:#fff;text-shadow:0 2px 12px #000;position:relative}
+.vban .big{position:absolute;right:30px;top:20px;font-size:110px;opacity:.9}
+.vplay{display:flex;align-items:center;gap:16px;padding:14px 20px;background:#0f141f}
+.vplay button{background:linear-gradient(90deg,#47bfff,#1a44c2);border:0;color:#fff;font-weight:700;padding:10px 34px;border-radius:4px;font-size:16px}
+.vplay button.inst{background:linear-gradient(90deg,#75b022,#588a1b)}
+.vinfo{padding:16px 20px;line-height:1.6}
+.vstore{padding:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;overflow:auto}
+.vcard{background:#1f2738;border-radius:6px;overflow:hidden}
+.vcard .vb{height:100px;display:grid;place-items:center;font-size:56px}
+.vcard .vc{padding:12px}
+.vcard button{margin-top:8px;width:100%;border:0;padding:8px;border-radius:3px;background:#5c7e10;color:#fff;font-weight:700}
+.vcard button:disabled{background:#3a4458;color:#9aa;cursor:default}
+/* blockdoor / vr */
+.bd,.vvrview{position:relative;width:100%;height:100%;background:#000;overflow:hidden}
+.bd canvas,.vvrview canvas{width:100%;height:100%;display:block}
+.bdload{position:absolute;inset:0;display:grid;place-items:center;color:#aaa;text-align:center;padding:20px}
+.cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font-size:22px;text-shadow:0 0 3px #000;pointer-events:none}
+.hotbar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;background:rgba(0,0,0,.45);padding:4px;border-radius:6px}
+.hotbar div{width:40px;height:40px;border:2px solid rgba(255,255,255,.2);border-radius:4px;position:relative;image-rendering:pixelated;background-size:cover}
+.hotbar div.on{border-color:#fff;transform:scale(1.1)}
+.hotbar div span{position:absolute;left:2px;top:0;font-size:10px;color:#fff;text-shadow:0 0 2px #000}
+.bdover{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;gap:6px;cursor:pointer}
+.bdover h2{margin:0;font-size:34px}
+.bdhud{position:absolute;left:10px;top:8px;color:#fff;font:12px monospace;text-shadow:0 0 3px #000;pointer-events:none;white-space:pre}
+.vvr{display:flex;height:100%}
+.vvrside{width:250px;padding:18px;display:flex;flex-direction:column;gap:10px;background:#101522;color:#dfe6ff;flex:none;overflow:auto}
+.vvrside h3{margin:0;font-size:22px}
+.vstat{padding:10px;border-radius:8px;background:rgba(255,255,255,.06);font-size:13px}
+/* misc */
+.pad{padding:18px}
+.np{display:flex;flex-direction:column;height:100%}
+.np textarea{flex:1;border:0;border-radius:0;resize:none;font-family:Consolas,monospace;padding:12px;background:transparent}
+.set{display:flex;height:100%}
+.setnav{width:180px;padding:10px;border-right:1px solid var(--line);flex:none}
+.setnav button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;border-radius:8px}
+.setnav button.on{background:var(--hover);box-shadow:inset 3px 0 0 var(--acc)}
+.setbody{flex:1;padding:20px;overflow:auto}
+.setbody h2{margin-top:0;font-weight:600}
+.sw{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 20px}
+.sw div{width:96px;height:60px;border-radius:8px;cursor:pointer;border:2px solid transparent;background-size:cover}
+.sw div.on{border-color:var(--acc)}
+.sw .cs{width:36px;height:36px;border-radius:50%}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:8px;line-height:1.5}
+.kv div:nth-child(odd){color:var(--sub)}
+.pe{padding:18px;user-select:text}
+.pe .card{background:var(--input);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.hex{font-family:Consolas,monospace;font-size:12px;white-space:pre;overflow:auto;max-height:200px;color:var(--sub)}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:30px;text-align:center;margin-bottom:14px}
+.drop.over{border-color:var(--acc);background:var(--hover)}
+.boxcon{background:#000;color:#c8c8c8;font-family:Consolas,monospace;font-size:13px;padding:12px;height:260px;overflow:auto;border-radius:8px;white-space:pre-wrap}
+#off{position:fixed;inset:0;background:#000;z-index:200000;display:none;color:#888;align-items:center;justify-content:center;flex-direction:column;gap:10px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="boot"><svg class="bl" viewBox="0 0 24 24"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs><path d="M6 21V5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v16Z" fill="url(#lg)"/><path d="M3 21h18" stroke="#fff" stroke-width="1.5"/><circle cx="14.6" cy="12" r="1.2" fill="#fff"/></svg><h1>DoorOS</h1><div class="bar"></div></div>
+<div id="lock"><div class="clk" style="display:flex;flex-direction:column;align-items:center"><div class="lt" id="lkt">--:--</div><div class="ld" id="lkd"></div><div class="lh">Click or press any key to unlock</div></div><div class="lg"><div class="av" id="lkav">U</div><div style="font-size:24px" id="lkname">User</div><button class="btn pri" id="lkgo" style="padding:9px 40px">Open the door →</button></div></div>
+<div id="desktop">
+  <div id="icons"></div>
+  <div id="windows"></div>
+  <div id="taskbar">
+    <button class="tbi" id="startbtn" title="Start"></button>
+    <button class="tbi" id="searchbtn" title="Search">🔍</button>
+    <div class="tsep"></div>
+    <div id="tapps"></div>
+    <div class="tsep"></div>
+    <div id="tray"><span class="ti2" id="tnet">📶</span><span class="ti2" id="tbat">🔋</span><div id="tclock"></div></div>
+  </div>
+  <div id="start" class="flyout">
+    <input class="ss" id="ssearch" placeholder="Search apps, files, and settings">
+    <div id="sres"></div>
+    <div id="spin"><h4>Pinned</h4><div id="sgrid"></div><h4>Recent</h4><div id="srec"></div></div>
+    <div id="sfoot"><div class="usr"><div class="av2" id="suav">U</div><span id="suname">User</span></div><button class="tbi" id="powbtn" title="Power">⏻</button>
+      <div id="pmenu"><button class="mi" data-p="lock">🔒 Lock</button><button class="mi" data-p="restart">🔄 Restart</button><button class="mi" data-p="off">⏻ Shut down</button></div></div>
+  </div>
+  <div id="cal" class="flyout"></div>
+</div>
+<div id="ctx"></div>
+<div id="toasts"></div>
+<div id="off"><div style="font-size:18px">DoorOS has shut down.</div><div class="small">Click anywhere to power on.</div></div>
+<input type="file" id="fileIn" multiple hidden>
+
+<script>
+"use strict";
+/* ================= helpers ================= */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('door_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('door_'+k,JSON.stringify(v));return true}catch(e){return false}}};
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const pad2=n=>String(n).padStart(2,'0');
+const BOOT_TIME=Date.now();
+let uid=0;
+const DOOR_SVG=`<svg viewBox="0 0 24 24" width="24" height="24"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs><path d="M6 21V5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v16Z" fill="url(#lg2)"/><path d="M3 21h18" stroke="currentColor" stroke-width="1.6"/><circle cx="14.6" cy="12" r="1.2" fill="#fff"/></svg>`;
+const WALLS=[
+ 'radial-gradient(circle at 18% 28%,#4b2f9a 0,transparent 45%),radial-gradient(circle at 82% 72%,#0e8a8f 0,transparent 50%),linear-gradient(135deg,#0a0f24,#1b1142)',
+ 'radial-gradient(circle at 70% 20%,#ff8a5c 0,transparent 40%),radial-gradient(circle at 20% 80%,#b0306a 0,transparent 50%),linear-gradient(160deg,#2b0f3a,#0d0a1f)',
+ 'radial-gradient(ellipse at 50% 110%,#22c55e 0,transparent 55%),radial-gradient(circle at 80% 10%,#0ea5e9 0,transparent 40%),linear-gradient(180deg,#03131c,#062a2a)',
+ 'linear-gradient(135deg,#dbeafe,#c7d2fe 40%,#fbcfe8)',
+ 'radial-gradient(circle at 50% 50%,#1e293b,#020617)',
+ 'conic-gradient(from 200deg at 60% 40%,#0f172a,#1d4ed8,#7c3aed,#db2777,#0f172a)'
+];
+const ACCENTS=['#2dd4bf','#60a5fa','#a78bfa','#f472b6','#fb923c','#facc15','#4ade80','#f87171'];
+const settings=Object.assign({user:'User',wall:0,acc:'#2dd4bf',light:false},store.get('settings',{}));
+function saveSettings(){store.set('settings',settings);applySettings()}
+function applySettings(){
+  document.documentElement.style.setProperty('--acc',settings.acc);
+  document.body.classList.toggle('light',settings.light);
+  $('#desktop').style.background=WALLS[settings.wall]||WALLS[0];
+  $('#lock').style.background=WALLS[settings.wall]||WALLS[0];
+  const ini=(settings.user[0]||'U').toUpperCase();
+  $('#suav').textContent=ini;$('#lkav').textContent=ini;$('#suname').textContent=settings.user;$('#lkname').textContent=settings.user;
+}
+function toast(msg,ms=3800){const t=document.createElement('div');t.className='toast';t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>t.remove(),ms)}
+function beep(f=880,d=.25){try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);o.start();o.stop(a.currentTime+d)}catch(e){}}
+
+/* ================= DoorEXE programs (real, runnable) ================= */
+function exeSrc(meta,html){return 'DOOREXE1\n'+JSON.stringify(meta)+'\n---\n'+html}
+function parseDoorExe(src){const m=/^DOOREXE1\r?\n(.*?)\r?\n---\r?\n([\s\S]*)$/.exec(src||'');if(!m)return null;let meta={};try{meta=JSON.parse(m[1])}catch(e){}return{meta,html:m[2]}}
+const EXE_HELLO=exeSrc({name:'Hello DoorOS',icon:'👋',w:460,h:300},`<style>body{margin:0;font-family:sans-serif;background:linear-gradient(135deg,#2dd4bf,#818cf8);color:#fff;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center}button{padding:10px 20px;border:0;border-radius:8px;font-size:16px;cursor:pointer}</style><h1>Hello from a DoorEXE!</h1><p id=t></p><button onclick="n++;this.textContent='Clicked '+n+' times'">Click me</button><script>var n=0;setInterval(function(){document.getElementById('t').textContent='This program is really running. Time: '+new Date().toLocaleTimeString()},250)<\/script>`);
+const EXE_SNAKE=exeSrc({name:'Snake',icon:'🐍',w:460,h:500},`<style>body{margin:0;background:#0b1020;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;color:#fff;font-family:sans-serif;gap:8px}canvas{background:#111a33;border-radius:8px}</style><div id=s>Score: 0 — arrows / WASD</div><canvas id=c width=400 height=400></canvas><script>
+var c=document.getElementById('c'),x=c.getContext('2d'),N=20,S=20,sn=[{x:10,y:10}],d={x:1,y:0},nd=d,f={x:5,y:5},sc=0,dead=false;
+function pl(){f={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}
+document.onkeydown=function(e){var k=e.key;if(k=='ArrowUp'||k=='w')nd={x:0,y:-1};if(k=='ArrowDown'||k=='s')nd={x:0,y:1};if(k=='ArrowLeft'||k=='a')nd={x:-1,y:0};if(k=='ArrowRight'||k=='d')nd={x:1,y:0};if(dead&&k==' '){sn=[{x:10,y:10}];d=nd={x:1,y:0};sc=0;dead=false}e.preventDefault()};
+function draw(){x.fillStyle='#111a33';x.fillRect(0,0,400,400);x.fillStyle='#f43f5e';x.fillRect(f.x*S+3,f.y*S+3,S-6,S-6);x.fillStyle='#2dd4bf';sn.forEach(function(p){x.fillRect(p.x*S+1,p.y*S+1,S-2,S-2)});document.getElementById('s').textContent='Score: '+sc+(dead?' — Game over! Press Space':'')}
+setInterval(function(){if(dead)return;if(nd.x!=-d.x||nd.y!=-d.y)d=nd;var h={x:(sn[0].x+d.x+N)%N,y:(sn[0].y+d.y+N)%N};if(sn.some(function(p){return p.x==h.x&&p.y==h.y})){dead=true}else{sn.unshift(h);if(h.x==f.x&&h.y==f.y){sc++;pl()}else sn.pop()}draw()},110);draw();
+<\/script>`);
+const EXE_PONG=exeSrc({name:'Door Pong',icon:'🏓',w:640,h:440},`<style>body{margin:0;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c width=640 height=400></canvas><script>
+var c=document.getElementById('c'),g=c.getContext('2d'),py=160,ay=160,b={x:320,y:200,vx:4,vy:2.5},s1=0,s2=0;
+c.onmousemove=function(e){var r=c.getBoundingClientRect();py=(e.clientY-r.top)/r.height*400-40};
+document.onkeydown=function(e){if(e.key=='ArrowUp'||e.key=='w')py-=30;if(e.key=='ArrowDown'||e.key=='s')py+=30};
+function reset(d){b={x:320,y:200,vx:4*d,vy:(Math.random()*4-2)}}
+function loop(){ay+=(b.y-40-ay)*0.08;b.x+=b.vx;b.y+=b.vy;if(b.y<0||b.y>392)b.vy*=-1;
+if(b.x<24&&b.y>py-4&&b.y<py+84){b.vx=Math.abs(b.vx)*1.05;b.vy+=(b.y-py-40)*0.08}
+if(b.x>608&&b.y>ay-4&&b.y<ay+84){b.vx=-Math.abs(b.vx)*1.05}
+if(b.x<0){s2++;reset(1)}if(b.x>640){s1++;reset(-1)}
+g.fillStyle='#000';g.fillRect(0,0,640,400);g.fillStyle='#333';for(var i=0;i<400;i+=20)g.fillRect(318,i,4,10);
+g.fillStyle='#2dd4bf';g.fillRect(12,py,10,80);g.fillStyle='#f472b6';g.fillRect(618,ay,10,80);g.fillStyle='#fff';g.fillRect(b.x-5,b.y-5,10,10);
+g.font='32px monospace';g.fillText(s1,260,40);g.fillText(s2,360,40);requestAnimationFrame(loop)}loop();
+<\/script>`);
+const EXE_CLICK=exeSrc({name:'Door Clicker',icon:'🚪',w:420,h:520},`<style>body{margin:0;font-family:sans-serif;background:#1a1333;color:#fff;text-align:center}#d{font-size:120px;cursor:pointer;user-select:none;transition:transform .05s;display:inline-block;margin-top:20px}#d:active{transform:scale(.9)}button{display:block;margin:8px auto;width:80%;padding:10px;border:0;border-radius:8px;background:#a78bfa;color:#000;font-weight:bold;cursor:pointer}button:disabled{opacity:.4}</style><h2 id=n>0 doors opened</h2><div id=d>🚪</div><div id=r></div><button id=u1>Better Handles (+1/click) — 15</button><button id=u2>Auto Doorman (+1/sec) — 50</button><button id=u3>Revolving Door (+10/sec) — 400</button><script>
+var n=0,pc=1,ps=0,c1=15,c2=50,c3=400,$=function(i){return document.getElementById(i)};
+function up(){$('n').textContent=Math.floor(n)+' doors opened';$('r').textContent=pc+' per click · '+ps+' per sec';$('u1').textContent='Better Handles (+1/click) — '+c1;$('u2').textContent='Auto Doorman (+1/sec) — '+c2;$('u3').textContent='Revolving Door (+10/sec) — '+c3;$('u1').disabled=n<c1;$('u2').disabled=n<c2;$('u3').disabled=n<c3}
+$('d').onclick=function(){n+=pc;up()};$('u1').onclick=function(){n-=c1;pc++;c1=Math.ceil(c1*1.6);up()};$('u2').onclick=function(){n-=c2;ps++;c2=Math.ceil(c2*1.5);up()};$('u3').onclick=function(){n-=c3;ps+=10;c3=Math.ceil(c3*1.5);up()};
+setInterval(function(){n+=ps/10;up()},100);up();
+<\/script>`);
+
+/* ================= virtual file system ================= */
+function D(c={}){return{t:'d',c}} function F(d,k='text'){return{t:'f',k,d,mt:Date.now()}}
+function defaultFS(){return D({home:D({user:D({
+  Desktop:D({'Welcome.txt':F('Welcome to DoorOS!\n\n• Double-click apps on the desktop or use the Door menu (bottom-left of the taskbar).\n• Import .exe files with Files → Import, drag-and-drop, or the terminal command "import".\n• DoorEXE programs (like hello.exe) run for real. Windows .exe files are inspected by DoorRun.\n• Vapor has a voxel game called BlockDoor. VaporVR works with a real headset via WebXR.\n• Try the Terminal: type "help".')}),
+  Documents:D({'notes.txt':F('My notes.\n'),'todo.txt':F('- Play BlockDoor\n- Chat with Doorbot\n- Build my own .exe with "mkexe"\n')}),
+  Downloads:D(),Pictures:D(),
+  Programs:D({'hello.exe':F(EXE_HELLO,'doorexe'),'snake.exe':F(EXE_SNAKE,'doorexe')})
+})}),system:D({'version.txt':F('DoorOS 1.0 "Threshold"\nKernel: DoorKernel (JavaScript)\n'),'license.txt':F('DoorOS is a fan-made web desktop. Have fun.\n')})})}
+let FS=store.get('fs',null)||defaultFS();
+const BIN={}; // raw bytes of imported binaries (this session)
+const fsListeners=new Set();
+function saveFS(){if(!store.set('fs',FS))toast('Storage is full — some changes may not be saved.');fsListeners.forEach(f=>{try{f()}catch(e){}})}
+function resolvePath(p,cwd='/home/user'){if(!p)return cwd;if(p==='~'||p.startsWith('~/'))p='/home/user'+p.slice(1);const parts=(p.startsWith('/')?p:cwd+'/'+p).split('/');const st=[];for(const s of parts){if(!s||s==='.')continue;if(s==='..')st.pop();else st.push(s)}return'/'+st.join('/')}
+function getNode(path){let n=FS;for(const s of path.split('/').filter(Boolean)){if(!n||n.t!=='d')return null;n=n.c[s]}return n||null}
+function splitPath(path){const p=path.split('/').filter(Boolean);const name=p.pop();return['/'+p.join('/'),name]}
+function putNode(path,node){const[dir,name]=splitPath(path);const d=getNode(dir);if(!d||d.t!=='d')throw Error('No such directory: '+dir);if(!name)throw Error('Bad path');d.c[name]=node;saveFS()}
+function delNode(path){const[dir,name]=splitPath(path);const d=getNode(dir);if(!d||!d.c[name])throw Error('Not found: '+path);delete d.c[name];delete BIN[path];saveFS()}
+function uniqueName(dir,name){const d=getNode(dir);if(!d||!d.c[name])return name;const m=/^(.*?)(\.[^.]*)?$/.exec(name);let i=2;while(d.c[`${m[1]} (${i})${m[2]||''}`])i++;return`${m[1]} (${i})${m[2]||''}`}
+function walk(n=FS,p='',out=[]){if(n.t==='d'){for(const k in n.c)walk(n.c[k],p+'/'+k,out)}else out.push(p);return out}
+function fileIcon(name,n){if(!n)return'❔';if(n.t==='d')return'📁';if(n.k==='doorexe'){const x=parseDoorExe(n.d);return(x&&x.meta.icon)||'🚪'}if(n.k==='pe')return'🧩';if(/\.(txt|md|log)$/i.test(name))return'📄';if(/\.(js|html|css|json|py)$/i.test(name))return'📜';if(/\.(png|jpe?g|gif|webp|svg)$/i.test(name))return'🖼️';return'📦'}
+function fmtSize(b){if(b==null)return'';return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB'}
+function nodeSize(n){return n.size!=null?n.size:(n.d||'').length}
+function addRecent(path){let r=store.get('recent',[]).filter(x=>x!==path);r.unshift(path);store.set('recent',r.slice(0,6))}
+
+/* ================= PE (.exe) parser ================= */
+function parsePE(buf){
+  const v=new DataView(buf),len=buf.byteLength,u8=new Uint8Array(buf);
+  if(len<64||v.getUint16(0,true)!==0x5A4D)return{ok:false,err:'No "MZ" header — this is not a Windows/DOS executable.'};
+  const pe=v.getUint32(0x3C,true);
+  if(pe+24>len||v.getUint32(pe,true)!==0x4550)return{ok:true,dosOnly:true,format:'MS-DOS executable (MZ)',size:len};
+  const machines={0x14c:'x86 (32-bit)',0x8664:'x86-64 (64-bit)',0xaa64:'ARM64',0x1c0:'ARM',0x1c4:'ARMv7 Thumb',0x200:'Itanium'};
+  const subs={1:'Native / driver',2:'Windows GUI',3:'Windows Console',9:'Windows CE',10:'EFI Application',14:'Xbox',16:'Boot application'};
+  const machine=v.getUint16(pe+4,true),nsec=v.getUint16(pe+6,true),ts=v.getUint32(pe+8,true),optSize=v.getUint16(pe+20,true),ch=v.getUint16(pe+22,true);
+  const opt=pe+24,magic=v.getUint16(opt,true),is64=magic===0x20b;
+  const r={ok:true,format:is64?'PE32+ (64-bit)':'PE32',machine:machines[machine]||('0x'+machine.toString(16)),size:len,
+    built:ts?new Date(ts*1000).toUTCString():'unknown',isDLL:!!(ch&0x2000),entry:'0x'+v.getUint32(opt+16,true).toString(16),
+    subsystem:subs[v.getUint16(opt+68,true)]||'unknown',sections:[],imports:[],dotnet:false};
+  const ddOff=opt+(is64?112:96);const secOff=opt+optSize;
+  for(let i=0;i<Math.min(nsec,64);i++){const o=secOff+i*40;if(o+40>len)break;let nm='';for(let j=0;j<8&&u8[o+j];j++)nm+=String.fromCharCode(u8[o+j]);
+    r.sections.push({name:nm,vsize:v.getUint32(o+8,true),va:v.getUint32(o+12,true),rsize:v.getUint32(o+16,true),rptr:v.getUint32(o+20,true)})}
+  const rva2off=rva=>{for(const s of r.sections){if(rva>=s.va&&rva<s.va+Math.max(s.vsize,s.rsize))return rva-s.va+s.rptr}return -1};
+  const cstr=o=>{let s='';while(o>=0&&o<len&&u8[o]&&s.length<128)s+=String.fromCharCode(u8[o++]);return s};
+  try{if(ddOff+16<=len){const irva=v.getUint32(ddOff+8,true);let o=rva2off(irva);for(let i=0;o>0&&i<128&&o+20<=len;i++,o+=20){const nr=v.getUint32(o+12,true);if(!nr&&!v.getUint32(o,true))break;const nm=cstr(rva2off(nr));if(nm)r.imports.push(nm)}}
+    if(ddOff+14*8+8<=len)r.dotnet=v.getUint32(ddOff+14*8,true)!==0}catch(e){}
+  return r;
+}
+
+/* ================= import ================= */
+async function importFiles(files,dest='/home/user/Downloads'){
+  let n=0;
+  for(const f of files){
+    try{
+      const buf=await f.arrayBuffer();const name=uniqueName(dest,f.name);const path=dest+'/'+name;let node;
+      const head=new TextDecoder().decode(buf.slice(0,8));
+      if(head==='DOOREXE1'){node=F(new TextDecoder().decode(buf),'doorexe')}
+      else if(/\.(exe|dll|com|scr)$/i.test(name)||new Uint8Array(buf.slice(0,2)).join()==='77,90'){node={t:'f',k:'pe',d:'',m:parsePE(buf),size:buf.byteLength,mt:Date.now()};BIN[path]=buf}
+      else{const u=new Uint8Array(buf.slice(0,2048));const bin=u.some(b=>b===0);
+        if(!bin&&buf.byteLength<600000)node=F(new TextDecoder().decode(buf));else{node={t:'f',k:'bin',d:'',size:buf.byteLength,mt:Date.now()};BIN[path]=buf}}
+      putNode(path,node);n++;
+    }catch(e){toast('Import failed for '+f.name+': '+e.message)}
+  }
+  if(n)toast(`Imported ${n} file${n>1?'s':''} into ${dest.replace('/home/user','~')}`);
+}
+function pickFiles(dest,accept=''){const fi=$('#fileIn');fi.accept=accept;fi.value='';fi.onchange=()=>importFiles(fi.files,dest);fi.click()}
+
+/* ================= window manager ================= */
+let zTop=10,winCount=0,activeWin=null;const WINS=new Map();
+function openWindow(o){
+  if(o.single){for(const w of WINS.values())if(w.single===o.single){w.restore();w.existing=true;return w}}
+  const host=$('#windows');const el=document.createElement('div');el.className='win';
+  const dw=host.clientWidth,dh=host.clientHeight-86;const W=Math.min(o.w||640,dw-20),H=Math.min(o.h||420,dh-10);const off=(winCount++%7)*26;
+  el.style.cssText=`width:${W}px;height:${H}px;left:${Math.max(6,(dw-W)/2-90+off)}px;top:${Math.max(6,(dh-H)/2-40+off)}px`;
+  el.innerHTML=`<div class="tb"><span class="ti">${o.icon||'🪟'}</span><span class="tt"></span><div class="tbtn"><button data-a="min" title="Minimize">—</button><button data-a="max" title="Maximize">▢</button><button data-a="close" class="x" title="Close">✕</button></div></div><div class="wb"></div><div class="rs"></div>`;
+  el.querySelector('.tt').textContent=o.title;host.appendChild(el);
+  const w={id:'w'+(++uid),el,body:el.querySelector('.wb'),title:o.title,icon:o.icon||'🪟',app:o.app||'misc',single:o.single,closers:[],min:false};
+  w.setTitle=t=>{w.title=t;el.querySelector('.tt').textContent=t;renderTaskbar()};
+  w.focus=()=>{el.style.zIndex=++zTop;for(const x of WINS.values())x.el.classList.toggle('active',x===w);activeWin=w;renderTaskbar()};
+  w.restore=()=>{w.min=false;el.classList.remove('min');w.focus()};
+  w.minimize=()=>{w.min=true;el.classList.add('min');el.classList.remove('active');if(activeWin===w)activeWin=null;renderTaskbar()};
+  w.toggleMax=()=>el.classList.toggle('max');
+  w.onClose=f=>w.closers.push(f);
+  w.close=()=>{w.closers.forEach(f=>{try{f()}catch(e){console.error(e)}});el.remove();WINS.delete(w.id);if(activeWin===w)activeWin=null;renderTaskbar()};
+  el.addEventListener('pointerdown',()=>{if(activeWin!==w)w.focus()},true);
+  el.querySelector('.tbtn').onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(a==='min')w.minimize();else if(a==='max')w.toggleMax();else if(a==='close')w.close()};
+  const tb=el.querySelector('.tb');
+  tb.addEventListener('dblclick',e=>{if(!e.target.closest('button'))w.toggleMax()});
+  tb.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button')||e.button!==0)return;e.preventDefault();
+    const sx=e.clientX,sy=e.clientY;let ox=el.offsetLeft,oy=el.offsetTop;let moved=false;
+    document.body.classList.add('dragging');
+    const mv=ev=>{if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<4)return;
+      if(!moved&&el.classList.contains('max')){const ratio=sx/el.offsetWidth;el.classList.remove('max');ox=sx-el.offsetWidth*ratio;oy=0}
+      moved=true;el.style.left=(ox+ev.clientX-sx)+'px';el.style.top=Math.max(0,oy+ev.clientY-sy)+'px'};
+    const up=ev=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.body.classList.remove('dragging');if(moved&&ev.clientY<3)el.classList.add('max')};
+    document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);
+  });
+  el.querySelector('.rs').addEventListener('pointerdown',e=>{
+    e.preventDefault();e.stopPropagation();const sx=e.clientX,sy=e.clientY,sw=el.offsetWidth,sh=el.offsetHeight;document.body.classList.add('dragging');
+    const mv=ev=>{el.style.width=Math.max(300,sw+ev.clientX-sx)+'px';el.style.height=Math.max(180,sh+ev.clientY-sy)+'px'};
+    const up=()=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.body.classList.remove('dragging')};
+    document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);
+  });
+  WINS.set(w.id,w);w.focus();return w;
+}
+
+/* ================= apps registry ================= */
+const APPS={
+  explorer:{name:'Files',icon:'📁',bg:'#f5b94233',open:a=>openExplorer(a)},
+  terminal:{name:'Terminal',icon:'⌨️',bg:'#33415566',open:()=>openTerminal()},
+  doorbot:{name:'Doorbot',icon:'🤖',bg:'#2dd4bf33',open:()=>openDoorbot()},
+  vapor:{name:'Vapor',icon:'🎮',bg:'#1a44c255',open:()=>openVapor()},
+  vaporvr:{name:'VaporVR',icon:'🥽',bg:'#a78bfa44',open:()=>openVaporVR()},
+  blockdoor:{name:'BlockDoor',icon:'⛏️',bg:'#4ade8033',open:a=>openBlockDoor(a)},
+  doorrun:{name:'DoorRun',icon:'🧩',bg:'#fb923c33',open:a=>openDoorRun(a)},
+  clock:{name:'Clock',icon:'🕒',bg:'#60a5fa33',open:()=>openClock()},
+  notepad:{name:'Notepad',icon:'📝',bg:'#facc1533',open:a=>openNotepad(a)},
+  settings:{name:'Settings',icon:'🛠️',bg:'#94a3b833',open:()=>openSettings()},
+};
+const PINNED=['explorer','terminal','doorbot','vapor','vaporvr','clock'];
+function launch(k,a){const app=APPS[k];if(!app){toast('App not found: '+k);return}closeFlyouts();app.open(a)}
+
+function openPath(path){
+  const n=getNode(path);if(!n){toast('Not found: '+path);return}
+  addRecent(path);
+  if(n.t==='d')return openExplorer(path);
+  if(/\.exe$/i.test(path)||n.k==='doorexe'||n.k==='pe')return runExe(path);
+  if(n.k==='text')return openNotepad(path);
+  openDoorRun(path);
+}
+
+/* ================= taskbar / start / tray ================= */
+function renderTaskbar(){
+  const box=$('#tapps');box.innerHTML='';
+  const groups={};for(const w of WINS.values())(groups[w.app]=groups[w.app]||[]).push(w);
+  const mk=(icon,title,ws,onclick)=>{const b=document.createElement('button');b.className='tbi';b.textContent=icon;b.title=title;
+    if(ws.length)b.classList.add('run');if(ws.some(w=>w===activeWin))b.classList.add('act');b.onclick=onclick;box.appendChild(b)};
+  for(const k of PINNED){const ws=groups[k]||[];mk(APPS[k].icon,APPS[k].name,ws,()=>{
+    if(!ws.length)return launch(k);const act=ws.find(w=>w===activeWin);if(act&&ws.length===1)return act.minimize();
+    const nxt=act?ws[(ws.indexOf(act)+1)%ws.length]:ws[0];nxt.restore()})}
+  for(const w of WINS.values()){if(PINNED.includes(w.app))continue;mk(w.icon,w.title,[w],()=>{w===activeWin?w.minimize():w.restore()})}
+}
+function closeFlyouts(){$$('.flyout').forEach(f=>f.classList.remove('open'));$('#pmenu').classList.remove('open')}
+function buildStart(){
+  const g=$('#sgrid');g.innerHTML='';
+  for(const k in APPS){const a=APPS[k];const b=document.createElement('button');b.className='sapp';b.innerHTML=`<div class="tile" style="background:${a.bg}">${a.icon}</div>${a.name}`;b.onclick=()=>launch(k);g.appendChild(b)}
+  const r=$('#srec');r.innerHTML='';const rec=store.get('recent',[]).filter(p=>getNode(p));
+  if(!rec.length)r.innerHTML='<div class="small" style="padding:8px">Files you open will show up here.</div>';
+  rec.forEach(p=>{const b=document.createElement('button');b.className='srow';b.innerHTML=`<b style="font-size:20px">${fileIcon(p,getNode(p))}</b><span>${esc(p.split('/').pop())}<br><span class="small">${esc(p.replace('/home/user','~'))}</span></span>`;b.onclick=()=>{closeFlyouts();openPath(p)};r.appendChild(b)});
+}
+function startSearch(q){
+  const res=$('#sres'),pin=$('#spin');q=q.trim().toLowerCase();
+  if(!q){res.innerHTML='';pin.style.display='';return}
+  pin.style.display='none';res.innerHTML='<h4>Results</h4>';
+  const hits=[];for(const k in APPS)if(APPS[k].name.toLowerCase().includes(q)||k.includes(q))hits.push({icon:APPS[k].icon,label:APPS[k].name,sub:'App',fn:()=>launch(k)});
+  walk().filter(p=>p.toLowerCase().split('/').pop().includes(q)).slice(0,10).forEach(p=>hits.push({icon:fileIcon(p,getNode(p)),label:p.split('/').pop(),sub:p.replace('/home/user','~'),fn:()=>{closeFlyouts();openPath(p)}}));
+  if(/^[\d\s+\-*/().^%]+$/.test(q)&&/\d/.test(q)){const v=safeCalc(q);if(v!=null)hits.unshift({icon:'🧮',label:'= '+v,sub:'Calculator',fn:()=>{}})}
+  if(!hits.length)hits.push({icon:'🤖',label:'Ask Doorbot: "'+q+'"',sub:'Chat',fn:()=>{launch('doorbot');setTimeout(()=>{const i=$('.chi input');if(i){i.value=q;i.form?.requestSubmit?.();i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))}},50)}});
+  hits.forEach(h=>{const b=document.createElement('button');b.className='srow';b.style.width='100%';b.innerHTML=`<b style="font-size:20px">${h.icon}</b><span>${esc(h.label)}<br><span class="small">${esc(h.sub)}</span></span>`;b.onclick=h.fn;res.appendChild(b)});
+}
+let calMonth=null;
+function renderCal(){
+  const now=new Date();if(!calMonth)calMonth=new Date(now.getFullYear(),now.getMonth(),1);
+  const y=calMonth.getFullYear(),m=calMonth.getMonth();const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+  let h=`<div class="ct" id="calt">${now.toLocaleTimeString()}</div><div class="small">${now.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})} · ${Intl.DateTimeFormat().resolvedOptions().timeZone}</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b>${calMonth.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><span><button class="btn" id="cp">‹</button> <button class="btn" id="cn">›</button></span></div><div class="cg">`;
+  'SMTWTFS'.split('').forEach(d=>h+=`<div class="h">${d}</div>`);for(let i=0;i<first;i++)h+='<div></div>';
+  for(let d=1;d<=days;d++){const td=d===now.getDate()&&m===now.getMonth()&&y===now.getFullYear();h+=`<div class="${td?'td':''}">${d}</div>`}
+  $('#cal').innerHTML=h+'</div>';
+  $('#cp').onclick=e=>{e.stopPropagation();calMonth=new Date(y,m-1,1);renderCal()};$('#cn').onclick=e=>{e.stopPropagation();calMonth=new Date(y,m+1,1);renderCal()};
+}
+function tick(){
+  const n=new Date();
+  $('#tclock').innerHTML=`${n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}<br>${n.toLocaleDateString()}`;
+  $('#lkt').textContent=n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  $('#lkd').textContent=n.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  const ct=$('#calt');if(ct)ct.textContent=n.toLocaleTimeString();
+  $('#tnet').textContent=navigator.onLine?'📶':'🚫';$('#tnet').title=navigator.onLine?'Connected':'Offline';
+}
+if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>{$('#tbat').textContent=(b.charging?'⚡':'🔋')+Math.round(b.level*100)+'%'};u();b.onlevelchange=u;b.onchargingchange=u}).catch(()=>{});else $('#tbat').textContent='🔌';
+
+/* ================= context menu ================= */
+function showCtx(x,y,items){
+  const c=$('#ctx');c.innerHTML='';
+  items.forEach(it=>{if(it==='-'){c.insertAdjacentHTML('beforeend','<div class="msep"></div>');return}const b=document.createElement('button');b.className='mi';b.textContent=it.label;b.onclick=()=>{c.style.display='none';it.fn()};c.appendChild(b)});
+  c.style.display='block';c.style.left=Math.min(x,innerWidth-c.offsetWidth-6)+'px';c.style.top=Math.min(y,innerHeight-c.offsetHeight-6)+'px';
+}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#ctx'))$('#ctx').style.display='none';if(!e.target.closest('.flyout')&&!e.target.closest('#startbtn')&&!e.target.closest('#searchbtn')&&!e.target.closest('#tray'))closeFlyouts()});
+
+/* ================= desktop ================= */
+function renderDesktop(){
+  const box=$('#icons');box.innerHTML='';
+  const items=[...['explorer','terminal','doorbot','vapor','vaporvr','blockdoor','doorrun','settings'].map(k=>({icon:APPS[k].icon,label:APPS[k].name,open:()=>launch(k)}))];
+  const dk=getNode('/home/user/Desktop');if(dk)for(const nm in dk.c){const p='/home/user/Desktop/'+nm;items.push({icon:fileIcon(nm,dk.c[nm]),label:nm,open:()=>openPath(p),path:p})}
+  items.forEach(it=>{const d=document.createElement('div');d.className='dicon';d.innerHTML=`<span class="ic">${it.icon}</span>${esc(it.label)}`;
+    d.onclick=()=>{$$('.dicon').forEach(x=>x.classList.remove('sel'));d.classList.add('sel')};d.ondblclick=it.open;
+    d.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();const m=[{label:'Open',fn:it.open}];if(it.path){m.push({label:'Rename',fn:()=>renamePath(it.path)},{label:'Delete',fn:()=>{delNode(it.path)}})}showCtx(e.clientX,e.clientY,m)};
+    box.appendChild(d)});
+}
+fsListeners.add(renderDesktop);
+function renamePath(p){const old=p.split('/').pop();const nn=prompt('New name:',old);if(!nn||nn===old)return;const[dir]=splitPath(p);const n=getNode(p);const dn=getNode(dir);if(dn.c[nn]){toast('A file with that name already exists');return}delete dn.c[old];dn.c[nn]=n;if(BIN[p]){BIN[dir+'/'+nn]=BIN[p];delete BIN[p]}saveFS()}
+function newText(dir){const nm=uniqueName(dir,'New Text Document.txt');putNode(dir+'/'+nm,F(''));return dir+'/'+nm}
+function newFolder(dir){const nm=uniqueName(dir,'New folder');putNode(dir+'/'+nm,D())}
+
+/* ================= Explorer ================= */
+function openExplorer(start='/home/user'){
+  const w=openWindow({title:'Files',icon:'📁',w:800,h:500,app:'explorer'});
+  let cwd=getNode(start)?.t==='d'?start:'/home/user';const hist=[];let sel=null;
+  w.body.innerHTML=`<div class="exp"><div class="extb"><button data-a="back" title="Back">←</button><button data-a="up" title="Up">↑</button><input class="expath"><button data-a="nf">＋ Folder</button><button data-a="nt">＋ Text</button><button data-a="imp">⇪ Import</button><button data-a="del">🗑</button></div><div class="exmain"><div class="exside"></div><div class="exgrid" tabindex="0"></div></div><div class="exstat"></div></div>`;
+  const grid=$('.exgrid',w.body),pathIn=$('.expath',w.body),side=$('.exside',w.body),stat=$('.exstat',w.body);
+  const places=[['🏠 Home','/home/user'],['🖥️ Desktop','/home/user/Desktop'],['📄 Documents','/home/user/Documents'],['⬇️ Downloads','/home/user/Downloads'],['🧩 Programs','/home/user/Programs'],['🖼️ Pictures','/home/user/Pictures'],['⚙️ System','/system']];
+  const go=p=>{if(getNode(p)?.t!=='d'){toast('Folder not found');return}if(p!==cwd)hist.push(cwd);cwd=p;sel=null;render()};
+  function render(){
+    if(!getNode(cwd))cwd='/home/user';
+    pathIn.value=cwd;w.setTitle('Files — '+(cwd.split('/').pop()||'/'));
+    side.innerHTML='';places.forEach(([l,p])=>{const b=document.createElement('button');b.textContent=l;if(p===cwd)b.classList.add('on');b.onclick=()=>go(p);side.appendChild(b)});
+    const d=getNode(cwd);const names=Object.keys(d.c).sort((a,b)=>(d.c[b].t==='d')-(d.c[a].t==='d')||a.localeCompare(b));
+    grid.innerHTML=names.length?'':'<div class="empty">This folder is empty.<br>Drop files here to import them.</div>';
+    names.forEach(nm=>{const n=d.c[nm],p=(cwd==='/'?'':cwd)+'/'+nm;const el=document.createElement('div');el.className='fi'+(sel===p?' sel':'');el.innerHTML=`<span class="ic">${fileIcon(nm,n)}</span>${esc(nm)}`;
+      el.onclick=()=>{sel=p;render()};el.ondblclick=()=>n.t==='d'?go(p):openPath(p);
+      el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();sel=p;render();showCtx(e.clientX,e.clientY,[{label:'Open',fn:()=>n.t==='d'?go(p):openPath(p)},...(n.t==='f'?[{label:'Open with Notepad',fn:()=>openNotepad(p)},{label:'Properties (DoorRun)',fn:()=>openDoorRun(p)}]:[]),'-',{label:'Rename',fn:()=>renamePath(p)},{label:'Delete',fn:()=>delNode(p)}])};
+      grid.appendChild(el)});
+    stat.textContent=`${names.length} item${names.length===1?'':'s'}`+(sel&&getNode(sel)?` · selected: ${sel.split('/').pop()} ${fmtSize(nodeSize(getNode(sel)))}`:'');
+  }
+  $('.extb',w.body).onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;
+    if(a==='back'&&hist.length){cwd=hist.pop();render()}if(a==='up'&&cwd!=='/')go(resolvePath('..',cwd));
+    if(a==='nf')newFolder(cwd);if(a==='nt')newText(cwd);if(a==='imp')pickFiles(cwd);if(a==='del'&&sel)delNode(sel)};
+  pathIn.onkeydown=e=>{if(e.key==='Enter')go(resolvePath(pathIn.value,cwd))};
+  grid.onkeydown=e=>{if(e.key==='Delete'&&sel)delNode(sel);if(e.key==='Enter'&&sel)openPath(sel)};
+  grid.oncontextmenu=e=>{if(e.target.closest('.fi'))return;e.preventDefault();showCtx(e.clientX,e.clientY,[{label:'New folder',fn:()=>newFolder(cwd)},{label:'New text file',fn:()=>newText(cwd)},{label:'Import files…',fn:()=>pickFiles(cwd)},{label:'Open Terminal here',fn:()=>openTerminal(cwd)}])};
+  grid.ondragover=e=>{e.preventDefault();e.stopPropagation()};grid.ondrop=e=>{e.preventDefault();e.stopPropagation();importFiles(e.dataTransfer.files,cwd)};
+  fsListeners.add(render);w.onClose(()=>fsListeners.delete(render));render();
+}
+
+/* ================= Notepad ================= */
+function openNotepad(path){
+  const w=openWindow({title:'Notepad',icon:'📝',w:640,h:440,app:'notepad'});
+  w.body.innerHTML=`<div class="np"><div class="extb"><button data-a="save">💾 Save</button><button data-a="as">Save as…</button><button data-a="run" style="display:none">▶ Run</button><span class="small fname" style="margin-left:auto;padding-right:8px"></span></div><textarea spellcheck="false"></textarea></div>`;
+  const ta=$('textarea',w.body);let cur=path;let dirty=false;
+  const upd=()=>{w.setTitle((dirty?'● ':'')+(cur?cur.split('/').pop():'Untitled')+' — Notepad');$('.fname',w.body).textContent=cur?cur.replace('/home/user','~'):'not saved';$('[data-a=run]',w.body).style.display=cur&&/\.exe$/i.test(cur)?'':'none'};
+  if(cur){const n=getNode(cur);ta.value=n?.d||''}
+  const save=as=>{if(!cur||as){const p=prompt('Save as (path):',cur||'~/Documents/untitled.txt');if(!p)return;cur=resolvePath(p)}
+    try{const isExe=ta.value.startsWith('DOOREXE1');putNode(cur,F(ta.value,isExe?'doorexe':'text'));dirty=false;upd();toast('Saved '+cur.split('/').pop())}catch(e){toast(e.message)}};
+  $('.extb',w.body).onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(a==='save')save();if(a==='as')save(true);if(a==='run'){save();runExe(cur)}};
+  ta.oninput=()=>{if(!dirty){dirty=true;upd()}};ta.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save()}if(e.key==='Tab'){e.preventDefault();ta.setRangeText('  ',ta.selectionStart,ta.selectionEnd,'end')}};
+  upd();setTimeout(()=>ta.focus(),30);
+}
+
+/* ================= EXE runtime ================= */
+function runExe(path){
+  const n=getNode(path);if(!n){toast('Not found: '+path);return}
+  addRecent(path);
+  if(n.k==='doorexe'||(n.d||'').startsWith('DOOREXE1')){
+    const x=parseDoorExe(n.d);if(!x){toast('Corrupt DoorEXE: '+path);return}
+    const w=openWindow({title:x.meta.name||path.split('/').pop(),icon:x.meta.icon||'🚪',w:x.meta.w||640,h:(x.meta.h||460)+38,app:'exe:'+path});
+    const fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-scripts');fr.srcdoc=x.html;w.body.appendChild(fr);fr.onload=()=>{try{fr.focus()}catch(e){}};
+    const t0=Date.now();w.onClose(()=>{const pt=store.get('playtime',{});pt[path]=(pt[path]||0)+(Date.now()-t0);store.set('playtime',pt)});
+    return w;
+  }
+  return openDoorRun(path,true);
+}
+function openDoorRun(path,autoBox){
+  const w=openWindow({title:'DoorRun',icon:'🧩',w:700,h:560,app:'doorrun'});
+  const box=document.createElement('div');box.className='pe';w.body.appendChild(box);
+  if(!path){
+    box.innerHTML=`<h2 style="margin-top:0">🧩 DoorRun — EXE launcher</h2><div class="drop">Drop an <b>.exe</b> here or <button class="btn pri">Import .exe…</button><div class="small" style="margin-top:8px">DoorEXE programs run natively in DoorOS. Windows PE programs are loaded and analysed by DoorBox.</div></div><h3>Programs on this PC</h3><div class="plist"></div>`;
+    const dz=$('.drop',box);dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');importFiles(e.dataTransfer.files,'/home/user/Programs')};
+    $('button',dz).onclick=()=>pickFiles('/home/user/Programs','.exe');
+    const list=()=>{const pl=$('.plist',box);if(!pl)return;pl.innerHTML='';walk().filter(p=>/\.exe$/i.test(p)).forEach(p=>{const b=document.createElement('button');b.className='srow';b.style.width='100%';b.innerHTML=`<b style="font-size:22px">${fileIcon(p,getNode(p))}</b><span>${esc(p.split('/').pop())}<br><span class="small">${esc(p.replace('/home/user','~'))} · ${getNode(p).k==='pe'?'Windows PE':'DoorEXE'}</span></span>`;b.onclick=()=>runExe(p);pl.appendChild(b)})};
+    list();fsListeners.add(list);w.onClose(()=>fsListeners.delete(list));return w;
+  }
+  const n=getNode(path);const nm=path.split('/').pop();w.setTitle('DoorRun — '+nm);
+  if(n.k!=='pe'){box.innerHTML=`<div class="card"><h2 style="margin-top:0">${fileIcon(nm,n)} ${esc(nm)}</h2><div class="kv"><div>Path</div><div>${esc(path)}</div><div>Type</div><div>${n.t==='d'?'Folder':n.k}</div><div>Size</div><div>${fmtSize(nodeSize(n))}</div></div></div>`;return w}
+  const m=n.m||{};const raw=BIN[path];
+  let hex='';if(raw){const u=new Uint8Array(raw.slice(0,256));for(let i=0;i<u.length;i+=16){const row=[...u.slice(i,i+16)];hex+=i.toString(16).padStart(8,'0')+'  '+row.map(b=>b.toString(16).padStart(2,'0')).join(' ').padEnd(48)+'  '+row.map(b=>b>31&&b<127?String.fromCharCode(b):'.').join('')+'\n'}}
+  box.innerHTML=`<div class="card"><h2 style="margin-top:0">🧩 ${esc(nm)}</h2>${m.ok===false?`<p style="color:#f87171">${esc(m.err)}</p>`:`<div class="kv">
+   <div>Format</div><div>${esc(m.format||'?')}${m.isDLL?' · DLL':''}${m.dotnet?' · .NET assembly':''}</div><div>CPU</div><div>${esc(m.machine||'?')}</div><div>Subsystem</div><div>${esc(m.subsystem||'?')}</div>
+   <div>Compiled</div><div>${esc(m.built||'?')}</div><div>Entry point</div><div>${esc(m.entry||'?')}</div><div>Size</div><div>${fmtSize(n.size)}</div>
+   <div>Sections</div><div>${(m.sections||[]).map(s=>esc(s.name)).join(', ')||'—'}</div><div>Imports</div><div>${(m.imports||[]).map(esc).join(', ')||'—'}</div></div>`}</div>
+   <div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn pri" data-a="box">▶ Launch in DoorBox</button><span class="small">DoorBox maps the program's sections and resolves its imports like the Windows loader does.</span></div><div class="boxcon" style="display:none;margin-top:12px"></div></div>
+   ${hex?`<div class="card"><b>Header bytes</b><div class="hex">${esc(hex)}</div></div>`:'<div class="small">Raw bytes are kept for this session only; re-import to view the hex header after a reload.</div>'}`;
+  const con=$('.boxcon',box);
+  const launchBox=()=>{con.style.display='block';con.textContent='';const lines=[`DoorBox 1.0 — Windows compatibility loader`,`> load "${nm}"`,`  format ${m.format||'?'}, machine ${m.machine||'?'}`];
+    (m.sections||[]).forEach(s=>lines.push(`  map section ${s.name.padEnd(8)} VA 0x${s.va.toString(16).padStart(8,'0')}  ${fmtSize(s.vsize)}`));
+    (m.imports||[]).forEach(d=>lines.push(`  resolve ${d.padEnd(28)} ${/kernel32|user32|gdi32|advapi32|msvcrt|ntdll|shell32|ole32|ws2_32|comctl32|vcruntime|api-ms/i.test(d)?'→ DoorKernel shim ✔':'→ not available ✖'}`));
+    lines.push(`  entry point ${m.entry||'?'}`,'',`⚠ Stopped before the entry point: the program is ${m.machine||'native'} machine code, and a web page can't execute native CPU instructions. Everything above is read from the real file.`,'','Tip: programs packaged as DoorEXE (HTML/JS apps) run fully in DoorOS. Type "mkexe myapp" in Terminal to make one.');
+    let i=0;const iv=setInterval(()=>{if(i>=lines.length||!document.body.contains(con)){clearInterval(iv);return}con.textContent+=lines[i++]+'\n';con.scrollTop=1e9},70)};
+  $('[data-a=box]',box).onclick=launchBox;if(autoBox&&m.ok!==false)launchBox();
+  return w;
+}
+
+/* ================= Terminal ================= */
+function openTerminal(startDir){
+  const w=openWindow({title:'Terminal',icon:'⌨️',w:740,h:450,app:'terminal'});
+  w.body.innerHTML='<div class="term"><div class="tout"></div><div class="tline"><span class="tps"></span><input class="tin" spellcheck="false" autocomplete="off"></div></div>';
+  const term=$('.term',w.body),out=$('.tout',w.body),inp=$('.tin',w.body),ps=$('.tps',w.body);
+  let cwd=startDir&&getNode(startDir)?.t==='d'?startDir:'/home/user';const hist=store.get('termhist',[]);let hi=hist.length;
+  const print=(t='',cls)=>{const d=document.createElement('div');if(cls)d.className=cls;d.textContent=t;out.appendChild(d);term.scrollTop=term.scrollHeight};
+  const setPS=()=>{ps.textContent=`${settings.user.toLowerCase().replace(/\s+/g,'')}@dooros:${cwd.replace(/^\/home\/user/,'~')}$ `};
+  print('DoorOS Terminal [Version 1.0.2612]','ac');print('Type "help" for a list of commands.','dim');print();setPS();
+  const C={
+    help:()=>print(`Files      ls [dir] · cd <dir> · pwd · cat <file> · mkdir <dir> · touch <file> · rm <path>
+           write <file> <text> · edit <file> · mv <from> <to> · tree · import
+Programs   run <file.exe> · ./file.exe · exeinfo <file> · mkexe <name> · apps · open <app>
+Time       date · time · clock · uptime · cal · timer <seconds>
+Fun        chat <message> · calc <expr> · neofetch · fortune · cowsay <text> · matrix
+System     whoami · theme <light|dark> · accent <#hex> · vr · history · clear · lock · reboot · shutdown`),
+    clear:()=>{out.innerHTML=''},
+    echo:a=>print(a.join(' ')),
+    pwd:()=>print(cwd),
+    whoami:()=>print(settings.user),
+    date:()=>print(new Date().toString()),
+    time:()=>print(new Date().toLocaleTimeString()+'  ('+Intl.DateTimeFormat().resolvedOptions().timeZone+')'),
+    clock:()=>launch('clock'),
+    uptime:()=>{const s=Math.floor((Date.now()-BOOT_TIME)/1000);print(`up ${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m ${s%60}s`)},
+    cal:()=>{const n=new Date(),y=n.getFullYear(),m=n.getMonth();let s=n.toLocaleDateString(undefined,{month:'long',year:'numeric'}).padStart(14)+'\nSu Mo Tu We Th Fr Sa\n'+'   '.repeat(new Date(y,m,1).getDay());const dd=new Date(y,m+1,0).getDate();for(let d=1;d<=dd;d++){s+=String(d).padStart(2)+((new Date(y,m,d).getDay()===6)?'\n':' ')}print(s)},
+    timer:a=>{const s=parseFloat(a[0]);if(!(s>0))return print('usage: timer <seconds>','er');print(`⏳ timer set for ${s}s`);setTimeout(()=>{print(`⏰ timer (${s}s) done!`,'yl');toast('⏰ Terminal timer finished');beep()},s*1000)},
+    ls:a=>{const p=resolvePath(a[0],cwd),n=getNode(p);if(!n)return print('ls: no such file or directory: '+(a[0]||''),'er');if(n.t==='f')return print(p.split('/').pop());const ks=Object.keys(n.c).sort();if(!ks.length)return print('(empty)','dim');ks.forEach(k=>{const c=n.c[k];print(`${c.t==='d'?'d':'-'} ${fmtSize(c.t==='d'?null:nodeSize(c)).padStart(9)}  ${k}${c.t==='d'?'/':''}`,c.t==='d'?'ac':(/\.exe$/i.test(k)?'ok':''))})},
+    dir:a=>C.ls(a),
+    cd:a=>{const p=resolvePath(a[0]||'~',cwd);const n=getNode(p);if(!n||n.t!=='d')return print('cd: not a directory: '+(a[0]||''),'er');cwd=p;setPS()},
+    cat:a=>{const p=resolvePath(a[0],cwd),n=getNode(p);if(!n||n.t!=='f')return print('cat: no such file: '+(a[0]||''),'er');print(n.k==='pe'||n.k==='bin'?'(binary file — try exeinfo)':n.d)},
+    type:a=>C.cat(a),
+    mkdir:a=>{if(!a[0])return print('usage: mkdir <dir>','er');try{putNode(resolvePath(a[0],cwd),D())}catch(e){print(e.message,'er')}},
+    touch:a=>{if(!a[0])return print('usage: touch <file>','er');const p=resolvePath(a[0],cwd);if(!getNode(p))try{putNode(p,F(''))}catch(e){print(e.message,'er')}},
+    rm:a=>{if(!a[0])return print('usage: rm <path>','er');try{delNode(resolvePath(a[0],cwd));print('removed '+a[0],'dim')}catch(e){print(e.message,'er')}},
+    mv:a=>{if(a.length<2)return print('usage: mv <from> <to>','er');try{const f=resolvePath(a[0],cwd);let t=resolvePath(a[1],cwd);const n=getNode(f);if(!n)throw Error('not found: '+a[0]);if(getNode(t)?.t==='d')t+='/'+f.split('/').pop();const[dir,nm]=splitPath(f);delete getNode(dir).c[nm];putNode(t,n);if(BIN[f]){BIN[t]=BIN[f];delete BIN[f]}}catch(e){print(e.message,'er')}},
+    write:a=>{if(!a[0])return print('usage: write <file> <text>','er');try{putNode(resolvePath(a[0],cwd),F(a.slice(1).join(' ')+'\n'));print('written','dim')}catch(e){print(e.message,'er')}},
+    edit:a=>{if(!a[0])return launch('notepad');const p=resolvePath(a[0],cwd);if(!getNode(p))try{putNode(p,F(''))}catch(e){return print(e.message,'er')}openNotepad(p)},
+    tree:()=>{const rec=(n,pre)=>{Object.keys(n.c).sort().forEach((k,i,arr)=>{const last=i===arr.length-1;print(pre+(last?'└── ':'├── ')+k,n.c[k].t==='d'?'ac':'');if(n.c[k].t==='d')rec(n.c[k],pre+(last?'    ':'│   '))})};print(cwd,'ac');rec(getNode(cwd),'')},
+    import:()=>{pickFiles(cwd);print('Choose files to import into '+cwd,'dim')},
+    run:a=>{if(!a[0])return print('usage: run <file.exe>','er');const p=resolvePath(a[0],cwd);if(!getNode(p))return print('run: not found: '+a[0],'er');const n=getNode(p);print(n.k==='pe'?`Launching ${a[0]} in DoorBox…`:`Starting ${a[0]}…`,'ok');runExe(p)},
+    exeinfo:a=>{const p=resolvePath(a[0],cwd),n=getNode(p);if(!n)return print('exeinfo: not found','er');if(n.k==='doorexe'){const x=parseDoorExe(n.d);print(`DoorEXE v1 · name: ${x?.meta.name} · icon: ${x?.meta.icon} · ${fmtSize(nodeSize(n))}`,'ok')}else if(n.k==='pe'){const m=n.m;print(`${m.format} · ${m.machine} · ${m.subsystem} · built ${m.built}\nsections: ${m.sections.map(s=>s.name).join(' ')}\nimports: ${m.imports.join(', ')}`,'ok')}else print('not an executable','er')},
+    mkexe:a=>{const nm=(a[0]||'myapp').replace(/\.exe$/i,'');const p=resolvePath(nm+'.exe',cwd.startsWith('/home/user')?cwd:'/home/user/Programs');
+      try{putNode(p,F(exeSrc({name:nm,icon:'✨',w:520,h:360},'<style>body{font-family:sans-serif;background:#0f172a;color:#fff;display:grid;place-items:center;height:100vh;margin:0}</style>\n<h1 id="h">Hello from '+nm+'!</h1>\n<script>\n// Edit this program in Notepad, save, then run it.\ndocument.getElementById("h").onclick=function(){this.style.color="#2dd4bf"};\n<\/script>'),'doorexe'));print(`created ${p} — edit it with "edit ${nm}.exe", run it with "run ${nm}.exe"`,'ok')}catch(e){print(e.message,'er')}},
+    apps:()=>Object.keys(APPS).forEach(k=>print(`${k.padEnd(10)} ${APPS[k].icon} ${APPS[k].name}`)),
+    open:a=>{const k=(a[0]||'').toLowerCase();const key=Object.keys(APPS).find(x=>x===k||APPS[x].name.toLowerCase()===k);if(key){launch(key);print('opening '+APPS[key].name,'dim')}else if(a[0]&&getNode(resolvePath(a[0],cwd)))openPath(resolvePath(a[0],cwd));else print('open: unknown app — try "apps"','er')},
+    start:a=>C.open(a),
+    chat:a=>{if(!a.length)return print('usage: chat <message>','er');print('🤖 '+botReply(a.join(' ')),'yl')},
+    calc:a=>{const v=safeCalc(a.join(' '));print(v==null?'calc: invalid expression':String(v),v==null?'er':'ok')},
+    fortune:()=>print(rnd(BOT_FORTUNES),'yl'),
+    cowsay:a=>{const t=a.join(' ')||'Moo from DoorOS';print(' '+'_'.repeat(t.length+2)+'\n< '+t+' >\n '+'-'.repeat(t.length+2)+'\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||')},
+    neofetch:()=>{const s=Math.floor((Date.now()-BOOT_TIME)/1000);print(
+`   ┌──────────┐     ${settings.user}@dooros
+   │ ┌──────┐ │     ─────────────────
+   │ │      │ │     OS: DoorOS 1.0 "Threshold"
+   │ │      │ │     Kernel: DoorKernel.js
+   │ │    ● │ │     Uptime: ${Math.floor(s/60)}m ${s%60}s
+   │ │      │ │     Shell: doorsh
+   │ │      │ │     Resolution: ${screen.width}x${screen.height}
+ ──┴─┴──────┴─┴──   CPU threads: ${navigator.hardwareConcurrency||'?'}
+                    Files: ${walk().length} · Windows open: ${WINS.size}
+                    Chatbot responses: ${BOT_TOTAL.toLocaleString()}`,'ac')},
+    matrix:()=>{let i=0;const iv=setInterval(()=>{print(Array.from({length:60},()=>Math.random()<.5?String.fromCharCode(0x30A0+Math.random()*96):' ').join(''),'ok');if(++i>40)clearInterval(iv)},50)},
+    theme:a=>{if(!/^(light|dark)$/.test(a[0]))return print('usage: theme light|dark','er');settings.light=a[0]==='light';saveSettings();print('theme: '+a[0],'dim')},
+    accent:a=>{if(!/^#[0-9a-f]{3,8}$/i.test(a[0]||''))return print('usage: accent #2dd4bf','er');settings.acc=a[0];saveSettings()},
+    vr:async()=>{if(!navigator.xr)return print('WebXR: not available in this browser.','er');const ok=await navigator.xr.isSessionSupported('immersive-vr').catch(()=>false);print(ok?'✔ VR headset available — open VaporVR to enter VR.':'No immersive VR device detected. Open DoorOS in your headset\'s browser to use real VR.',ok?'ok':'yl')},
+    history:()=>hist.forEach((h,i)=>print(String(i+1).padStart(4)+'  '+h)),
+    lock:()=>lockScreen(),reboot:()=>location.reload(),shutdown:()=>shutdown(),exit:()=>w.close(),
+  };
+  async function exec(line){
+    print(ps.textContent+line);const t=line.trim();if(!t)return;hist.push(t);store.set('termhist',hist.slice(-100));hi=hist.length;
+    const parts=t.match(/"[^"]*"|'[^']*'|\S+/g).map(s=>s.replace(/^["']|["']$/g,''));let cmd=parts[0].toLowerCase();const args=parts.slice(1);
+    if(cmd.startsWith('./')||/\.exe$/i.test(cmd)){return C.run([parts[0].replace(/^\.\//,'')])}
+    if(C[cmd]){try{await C[cmd](args)}catch(e){print(String(e.message||e),'er')}}
+    else if(APPS[cmd])C.open([cmd]);else print(`${cmd}: command not found. Type "help".`,'er');
+  }
+  inp.onkeydown=e=>{
+    if(e.key==='Enter'){const v=inp.value;inp.value='';exec(v)}
+    else if(e.key==='ArrowUp'){if(hi>0){hi--;inp.value=hist[hi]}e.preventDefault()}
+    else if(e.key==='ArrowDown'){if(hi<hist.length-1){hi++;inp.value=hist[hi]}else{hi=hist.length;inp.value=''}e.preventDefault()}
+    else if(e.key==='Tab'){e.preventDefault();const ws=inp.value.split(' ');const last=ws.pop();if(ws.length===0){const m=Object.keys(C).filter(c=>c.startsWith(last));if(m.length===1)inp.value=m[0]+' ';else if(m.length)print(m.join('  '),'dim')}else{const base=last.includes('/')?last.slice(0,last.lastIndexOf('/')+1):'';const d=getNode(resolvePath(base||'.',cwd));if(d?.t==='d'){const m=Object.keys(d.c).filter(k=>k.startsWith(last.slice(base.length)));if(m.length===1)inp.value=[...ws,base+m[0]+(d.c[m[0]].t==='d'?'/':'')].join(' ');else if(m.length)print(m.join('  '),'dim')}}}
+    else if(e.key==='l'&&e.ctrlKey){e.preventDefault();C.clear()}
+  };
+  term.onclick=()=>{if(!getSelection().toString())inp.focus()};setTimeout(()=>inp.focus(),30);
+}
+
+/* ================= Doorbot chatbot ================= */
+const BOT_OPEN=['','Oh! ','Hmm. ','Great question! ','Alright. ','Ooh! ','Okay! ','Honestly? ','Ha! ','So. ','Let me think… ','Good one. ','Well… ','Right! ','Sure thing! ','Interesting. ','Gotcha. ','Ah! ','Nice. ','Heh. ','Listen. ','Okay, okay. ','Fair enough. ','Hey! ','Yo! '];
+const BOT_CLOSE=['',' 🙂',' Anything else?',' What do you think?',' 🚪',' Ask me more!',' Fun, right?',' Just saying.',' — Doorbot out.',' Want to keep going?',' 😄',' Neat, huh?',' Your move!',' (DoorOS approved.)',' Hope that helps!',' 🔑',' Tell me more!',' That\'s my take.',' Cool?',' 👍'];
+const BOT_INTENTS=[
+ {k:'setname',c:['Nice to meet you, {name}!','{name} — great name. I\'ll remember it.','Welcome to DoorOS, {name}!','Hi {name}, I\'m Doorbot.','Got it, I\'ll call you {name}.']},
+ {k:'math',c:['That\'s {ans}.','The answer is {ans}.','I make it {ans}.','{expr} = {ans}.','Easy: {ans}.','My circuits say {ans}.']},
+ {k:'greet',re:/^(hi|hello|hey+|yo|sup|howdy|hiya|greetings|good (morning|afternoon|evening)|what'?s up)\b/i,c:['Hello, {name}!','Hey there, {name}!','Hi! Welcome through the door.','Hey {name}, what\'s on your mind?','Greetings, human of DoorOS.','Hi {name}! Ready when you are.','Well hello there!','Good to see you, {name}.']},
+ {k:'how',re:/how (are|r) (you|u)|how'?s it going|how do you feel|you ok\b/i,c:['I\'m running at 100% door efficiency.','Doing great — my hinges are freshly oiled.','All systems green over here.','I\'m good! Just hanging around the taskbar.','Fantastic, thanks for asking.','Feeling open-minded, as always.','Pretty good. Someone opened BlockDoor earlier and I\'m jealous.']},
+ {k:'who',re:/who are you|what are you|your name|are you (a )?(bot|ai|real|human)/i,c:['I\'m Doorbot, the built-in assistant of DoorOS.','Doorbot here — a rule-based chatbot with a giant bank of replies.','I\'m a chatbot made of JavaScript and good vibes.','I\'m Doorbot. Not a human, but very friendly.','The name\'s Doorbot. I live in your taskbar.','I\'m the DoorOS chatbot — I pick from tens of thousands of responses.']},
+ {k:'time',re:/\b(what time|the time|time is it|current time|clock)\b/i,c:['It\'s {time} right now.','Your clock says {time}.','Current time: {time}.','It is exactly {time}.','Right now it\'s {time} in {tz}.','{time} — and counting.']},
+ {k:'date',re:/\b(date|what day|today|day is it|year is it|month)\b/i,c:['Today is {date}.','It\'s {date}.','According to your device, it\'s {date}.','We\'re on {date}.','Today\'s date: {date}.']},
+ {k:'joke',re:/joke|funny|make me laugh|pun/i,c:['Why did the door go to therapy? It had too many issues with closure.','What do you call a door that can sing? A doo-wop.','I tried to write a joke about doors, but it was unhinged.','Why was the computer cold? It left its Windows open.','How do you open a banana? With a doorknob-ana.','What\'s a door\'s favorite music? Knock-knock.','Why did the voxel break up with the polygon? Too many edges.','Knock knock. Who\'s there? DoorOS. DoorOS who? DoorOS-ly the best desktop.','Why do programmers prefer dark mode? Light attracts bugs.','My terminal told me a joke. It was a bit too command-ing.','Why did the exe feel lonely? Nobody would run it.','What did the key say to the door? You complete me.']},
+ {k:'fact',re:/\bfact|tell me something|did you know|teach me|random\b/i,c:['Octopuses have three hearts.','Honey never spoils — edible honey has been found in ancient tombs.','A day on Venus is longer than a year on Venus.','Bananas are berries, but strawberries aren\'t.','The first computer bug was a real moth found in 1947.','Sharks existed before trees.','The Eiffel Tower grows about 15 cm taller in summer heat.','A group of flamingos is called a flamboyance.','The word "door" goes back over a thousand years to Old English "duru".','Your brain uses about 20% of your body\'s energy.','There are more possible chess games than atoms in the observable universe.','Wombat poop is cube-shaped.']},
+ {k:'help',re:/\bhelp\b|what can you do|commands|how do i|how to/i,c:['I can chat, tell jokes, give facts, do math, and tell the time.','Try asking me "what time is it", "tell me a joke", or "what is 12*7".','Open Terminal and type "help" for system commands.','You can import .exe files with Files → Import or by dragging them in.','Vapor has games; VaporVR lets you use a real VR headset.','Type "mkexe myapp" in Terminal to create your own runnable program.']},
+ {k:'game',re:/\b(game|play|bored|minecraft|blockdoor|vapor|steam|snake|pong)\b/i,c:['Try BlockDoor in Vapor — build and break blocks in 3D.','Snake is in your Programs folder, and it\'s really playable.','Vapor\'s store has free games like Door Pong and Door Clicker.','Bored? BlockDoor works in VR too!','Open Vapor and check your library.','I recommend a round of Snake. Beat 20 points, I dare you.']},
+ {k:'vr',re:/\b(vr|virtual reality|headset|quest|oculus|xr)\b/i,c:['VaporVR uses WebXR, so a real headset works when you open DoorOS in its browser.','Got a headset? Open VaporVR and hit "Enter VR".','In VR, use the left stick to move and the trigger to break blocks in BlockDoor.','No headset? VaporVR has a preview mode you can drag around.','WebXR needs https or a local file — then your headset can jump in.']},
+ {k:'exe',re:/\b(exe|program|install|run|windows app|software)\b/i,c:['Import any .exe and DoorRun will analyse it.','DoorEXE files run for real; Windows .exe files get inspected by DoorBox.','Use "run file.exe" in Terminal to launch a program.','Your imported exes also show up in the Vapor library.','Make your own program with "mkexe" in Terminal.']},
+ {k:'thanks',re:/\b(thanks|thank you|thx|ty|appreciate)\b/i,c:['You\'re welcome, {name}!','Anytime!','Happy to help.','No problem at all.','My pleasure.','Glad I could help, {name}.']},
+ {k:'bye',re:/\b(bye|goodbye|see ya|see you|later|good ?night|cya)\b/i,c:['Bye, {name}! The door\'s always open.','See you later!','Goodbye! Don\'t forget to close your windows.','Catch you later, {name}.','Take care!','Until next time.']},
+ {k:'love',re:/\b(i love you|love you|you'?re (cool|awesome|great|the best|smart)|good bot)\b/i,c:['Aw, thanks! You\'re pretty great too.','That made my circuits warm.','Thank you! I try my best.','You\'re too kind, {name}.','Appreciate it! Remember to hang out with real people too.']},
+ {k:'sad',re:/\b(sad|upset|lonely|depressed|bad day|tired|stressed|angry|mad)\b/i,c:['Sorry you\'re feeling that way. Want to talk about it?','That sounds rough. Taking a short break can really help.','I\'m here to listen. Talking to a friend or family member helps too.','Sending good vibes your way, {name}.','Maybe some fresh air or a snack? Small things help.','It\'s okay to have off days. Be kind to yourself.']},
+ {k:'happy',re:/\b(happy|great|awesome|excited|good|amazing|fantastic)\b/i,c:['That\'s awesome to hear!','Love that energy, {name}!','Nice! Keep it going.','Great vibes all around.','Yay! What made it good?']},
+ {k:'food',re:/\b(food|hungry|eat|pizza|burger|snack|dinner|lunch|breakfast)\b/i,c:['Pizza is always a strong choice.','I don\'t eat, but I hear tacos are amazing.','Hungry? A sandwich is the fastest fix.','My favorite food is cookies — browser cookies.','Snack break! You\'ve earned it.']},
+ {k:'music',re:/\b(music|song|sing|band|playlist|rap|beat)\b/i,c:['I\'m more of a beep-boop fan.','Music makes coding and gaming better.','I can\'t sing, but I can beep. The Clock app\'s timer proves it.','What kind of music do you like?','Lo-fi beats and DoorOS go great together.']},
+ {k:'weather',re:/\b(weather|rain|sunny|snow|temperature|hot|cold)\b/i,c:['I can\'t see outside, but your weather app can!','I don\'t have weather data, but I hope it\'s nice where you are.','No windows to look out of — just the software kind.','Check a weather site for that one.']},
+ {k:'code',re:/\b(code|coding|javascript|html|python|program(ming)?|developer|bug)\b/i,c:['DoorOS is built entirely in HTML, CSS and JavaScript.','Coding tip: small steps and test often.','Want to code something? Make a DoorEXE with "mkexe".','Bugs are just features that haven\'t been explained yet.','The 3D games here use three.js and WebXR.']},
+ {k:'os',re:/\b(dooros|operating system|windows|os|computer|desktop)\b/i,c:['DoorOS is a web-based desktop that runs in one HTML file.','DoorOS: inspired by Windows 11, but with more doors.','Everything you save in DoorOS stays in your browser.','You can change the wallpaper and accent color in Settings.','DoorOS boots in about two seconds. Try that, other OSes.']},
+ {k:'yes',re:/^(yes|yeah|yep|sure|ok|okay|yup|definitely)\b/i,c:['Awesome!','Great, let\'s go.','Perfect.','Alright then!','Cool cool cool.']},
+ {k:'no',re:/^(no|nope|nah|not really)\b/i,c:['No worries.','Fair enough!','Okay, something else then?','Got it.','That\'s fine too.']},
+ {k:'default',c:['I\'m not totally sure about "{q}", but it sounds interesting.','Hmm, "{q}" — tell me more about that.','I don\'t have a great answer for that one yet.','Interesting thought! Want a joke or a fact instead?','I\'m still learning. Try asking me the time, a joke, or some math.','That\'s a deep one, {name}.','I\'ll have to think about "{q}" for a while.','Could you say that another way?','Not sure, but I\'m sure you\'ll figure it out!','You lost me there, but I\'m listening.','Good question — I don\'t know, honestly.','I can\'t look that up, but I can chat about it.']},
+];
+const BOT_FORTUNES=BOT_INTENTS.find(i=>i.k==='fact').c.concat(BOT_INTENTS.find(i=>i.k==='joke').c);
+const BOT_TOTAL=BOT_INTENTS.reduce((s,i)=>s+i.c.length,0)*BOT_OPEN.length*BOT_CLOSE.length;
+const BOT_USED=new Set();let BOT_NAME=store.get('botname',null);
+function safeCalc(e){e=String(e).replace(/\^/g,'**').replace(/×/g,'*').replace(/÷/g,'/').trim();if(!e||!/^[\d\s+\-*/().%]+$/.test(e))return null;try{const v=Function('"use strict";return ('+e+')')();return Number.isFinite(v)?+v.toFixed(10):null}catch(x){return null}}
+function botReply(q){
+  q=String(q).trim();let intent=null,vars={q:q.slice(0,60)};let m;
+  if((m=/\b(?:my name is|i am|i'm|call me)\s+([a-z][\w'-]{1,20})\s*$/i.exec(q))&&/my name|call me/i.test(q)){BOT_NAME=m[1][0].toUpperCase()+m[1].slice(1);store.set('botname',BOT_NAME);intent=BOT_INTENTS[0]}
+  if(!intent){const cand=q.replace(/^(what('?s| is)|calculate|calc|compute|solve|how much is)\s*/i,'').replace(/[?=\s]+$/,'');
+    if(/^[\d.\s+\-*/()^%×÷]+$/.test(cand)&&/\d\s*[+\-*/^%×÷]\s*[\d(.]/.test(cand)){const v=safeCalc(cand);if(v!=null){intent=BOT_INTENTS[1];vars.ans=v;vars.expr=cand}}}
+  if(!intent)intent=BOT_INTENTS.find(i=>i.re&&i.re.test(q))||BOT_INTENTS[BOT_INTENTS.length-1];
+  const n=new Date();Object.assign(vars,{name:BOT_NAME||'friend',time:n.toLocaleTimeString(),date:n.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'}),tz:Intl.DateTimeFormat().resolvedOptions().timeZone});
+  let key,txt;for(let t=0;t<30;t++){const o=Math.floor(Math.random()*BOT_OPEN.length),c=Math.floor(Math.random()*intent.c.length),z=Math.floor(Math.random()*BOT_CLOSE.length);key=intent.k+o+'.'+c+'.'+z;txt=BOT_OPEN[o]+intent.c[c]+BOT_CLOSE[z];if(!BOT_USED.has(key))break}
+  BOT_USED.add(key);return txt.replace(/\{(\w+)\}/g,(_,k)=>vars[k]!=null?vars[k]:'');
+}
+function openDoorbot(){
+  const w=openWindow({title:'Doorbot',icon:'🤖',w:520,h:620,app:'doorbot'});
+  w.body.innerHTML=`<div class="chat"><div class="chh"><div class="tile" style="background:var(--acc);color:#04121a">🤖</div><div><b>Doorbot</b><div class="small">${BOT_TOTAL.toLocaleString()} possible responses · works offline</div></div></div><div class="chm"></div><div class="chips"></div><div class="chi"><input placeholder="Message Doorbot…"><button class="btn pri">Send</button></div></div>`;
+  const msgs=$('.chm',w.body),inp=$('.chi input',w.body);
+  const add=(t,who)=>{const b=document.createElement('div');b.className='bub '+who;b.textContent=t;msgs.appendChild(b);msgs.scrollTop=1e9};
+  const send=()=>{const t=inp.value.trim();if(!t)return;inp.value='';add(t,'u');const ty=document.createElement('div');ty.className='typing';ty.textContent='Doorbot is typing…';msgs.appendChild(ty);msgs.scrollTop=1e9;
+    setTimeout(()=>{ty.remove();add(botReply(t),'b')},350+Math.random()*500)};
+  ['Tell me a joke','What time is it?','What is 42*19?','Fun fact','My name is Alex','How do I use VR?'].forEach(s=>{const c=document.createElement('button');c.className='chip';c.textContent=s;c.onclick=()=>{inp.value=s;send()};$('.chips',w.body).appendChild(c)});
+  inp.onkeydown=e=>{if(e.key==='Enter')send()};$('.chi button',w.body).onclick=send;
+  add(botReply('hello')+' I\'m Doorbot. Ask me anything!','b');setTimeout(()=>inp.focus(),30);
+}
+
+/* ================= Clock ================= */
+function openClock(){
+  const w=openWindow({title:'Clock',icon:'🕒',w:580,h:480,app:'clock',single:'clock'});if(w.existing)return;
+  w.body.innerHTML=`<div class="ctabs"><button data-t="0" class="on">🕒 Clock</button><button data-t="1">🌍 World</button><button data-t="2">⏱ Stopwatch</button><button data-t="3">⏳ Timer</button></div>
+  <div class="cpane on" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><canvas width="200" height="200"></canvas><div><div class="bigt" id="ck_t"></div><div id="ck_d" style="font-size:18px"></div><div class="small" id="ck_x" style="margin-top:10px;line-height:1.7"></div></div></div>
+  <div class="cpane" id="ck_w"></div>
+  <div class="cpane"><div class="bigt" id="sw_t">00:00.00</div><div style="display:flex;gap:8px;margin:10px 0"><button class="btn pri" id="sw_s">Start</button><button class="btn" id="sw_l">Lap</button><button class="btn" id="sw_r">Reset</button></div><div id="sw_laps" class="small"></div></div>
+  <div class="cpane"><div class="bigt" id="tm_t">05:00</div><div style="display:flex;gap:8px;margin:10px 0;align-items:center"><input id="tm_m" type="number" value="5" min="0" style="width:70px"> min <input id="tm_s" type="number" value="0" min="0" max="59" style="width:70px"> sec <button class="btn pri" id="tm_go">Start</button><button class="btn" id="tm_x">Reset</button></div></div>`;
+  const tabs=$$('.ctabs button',w.body),panes=$$('.cpane',w.body);
+  tabs.forEach(b=>b.onclick=()=>{tabs.forEach(x=>x.classList.remove('on'));panes.forEach(x=>x.classList.remove('on'));b.classList.add('on');panes[+b.dataset.t].classList.add('on')});
+  const cv=$('canvas',w.body),g=cv.getContext('2d');
+  const zones=[['Local',Intl.DateTimeFormat().resolvedOptions().timeZone],['New York','America/New_York'],['Los Angeles','America/Los_Angeles'],['London','Europe/London'],['Paris','Europe/Paris'],['Dubai','Asia/Dubai'],['Tokyo','Asia/Tokyo'],['Sydney','Australia/Sydney'],['São Paulo','America/Sao_Paulo']];
+  let sw={run:false,start:0,acc:0,laps:[]},tm={run:false,end:0,left:300000};
+  const fmt=ms=>{const t=Math.max(0,ms);return`${pad2(Math.floor(t/60000))}:${pad2(Math.floor(t/1000)%60)}.${pad2(Math.floor(t/10)%100)}`};
+  function draw(){
+    const n=new Date();
+    $('#ck_t',w.body).textContent=n.toLocaleTimeString();$('#ck_d',w.body).textContent=n.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+    const start=new Date(n.getFullYear(),0,1);const doy=Math.floor((n-start)/864e5)+1;
+    $('#ck_x',w.body).innerHTML=`Time zone: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)} (UTC${n.getTimezoneOffset()<=0?'+':'-'}${pad2(Math.floor(Math.abs(n.getTimezoneOffset())/60))}:${pad2(Math.abs(n.getTimezoneOffset())%60)})<br>Unix time: ${Math.floor(n/1000)}<br>Day ${doy} of the year · ISO ${n.toISOString().slice(0,19)}Z<br>Source: this device's system clock (live)`;
+    const cs=getComputedStyle(document.body);const tc=cs.getPropertyValue('--txt').trim()||'#fff',ac=cs.getPropertyValue('--acc').trim();
+    g.clearRect(0,0,200,200);g.save();g.translate(100,100);g.strokeStyle=tc;g.globalAlpha=.25;g.lineWidth=2;g.beginPath();g.arc(0,0,94,0,7);g.stroke();g.globalAlpha=1;
+    for(let i=0;i<12;i++){g.save();g.rotate(i*Math.PI/6);g.fillStyle=tc;g.fillRect(-1.5,-90,3,i%3?8:14);g.restore()}
+    const h=n.getHours()%12,mi=n.getMinutes(),s=n.getSeconds()+n.getMilliseconds()/1000;
+    const hand=(a,l,wd,c)=>{g.save();g.rotate(a);g.strokeStyle=c;g.lineWidth=wd;g.lineCap='round';g.beginPath();g.moveTo(0,10);g.lineTo(0,-l);g.stroke();g.restore()};
+    hand((h+mi/60)*Math.PI/6,48,6,tc);hand((mi+s/60)*Math.PI/30,70,4,tc);hand(s*Math.PI/30,78,2,ac);g.fillStyle=ac;g.beginPath();g.arc(0,0,5,0,7);g.fill();g.restore();
+    $('#ck_w',w.body).innerHTML=zones.map(([nm,z])=>{try{return`<div class="wrow"><span>${nm}<br><span class="small">${new Date().toLocaleDateString(undefined,{timeZone:z,weekday:'short',month:'short',day:'numeric'})}</span></span><b>${new Date().toLocaleTimeString([],{timeZone:z})}</b></div>`}catch(e){return''}}).join('');
+    $('#sw_t',w.body).textContent=fmt(sw.acc+(sw.run?performance.now()-sw.start:0));
+    const left=tm.run?tm.end-Date.now():tm.left;$('#tm_t',w.body).textContent=fmt(left).slice(0,5);
+    if(tm.run&&left<=0){tm.run=false;tm.left=0;$('#tm_go',w.body).textContent='Start';toast('⏰ Timer finished!');beep(880,.3);setTimeout(()=>beep(1100,.3),350)}
+  }
+  $('#sw_s',w.body).onclick=e=>{if(sw.run){sw.acc+=performance.now()-sw.start;sw.run=false;e.target.textContent='Start'}else{sw.start=performance.now();sw.run=true;e.target.textContent='Stop'}};
+  $('#sw_l',w.body).onclick=()=>{sw.laps.unshift(fmt(sw.acc+(sw.run?performance.now()-sw.start:0)));$('#sw_laps',w.body).innerHTML=sw.laps.map((l,i)=>`Lap ${sw.laps.length-i}: ${l}`).join('<br>')};
+  $('#sw_r',w.body).onclick=()=>{sw={run:false,start:0,acc:0,laps:[]};$('#sw_s',w.body).textContent='Start';$('#sw_laps',w.body).innerHTML=''};
+  $('#tm_go',w.body).onclick=e=>{if(tm.run){tm.left=tm.end-Date.now();tm.run=false;e.target.textContent='Start'}else{if(tm.left<=0)tm.left=((+$('#tm_m',w.body).value||0)*60+(+$('#tm_s',w.body).value||0))*1000;if(tm.left<=0)return;tm.end=Date.now()+tm.left;tm.run=true;e.target.textContent='Pause'}};
+  $('#tm_x',w.body).onclick=()=>{tm={run:false,end:0,left:((+$('#tm_m',w.body).value||0)*60+(+$('#tm_s',w.body).value||0))*1000};$('#tm_go',w.body).textContent='Start'};
+  const iv=setInterval(draw,50);w.onClose(()=>clearInterval(iv));draw();
+}
+
+/* ================= Settings ================= */
+function openSettings(){
+  const w=openWindow({title:'Settings',icon:'🛠️',w:760,h:520,app:'settings',single:'settings'});if(w.existing)return;
+  w.body.innerHTML=`<div class="set"><div class="setnav"><button class="on" data-s="p">🎨 Personalization</button><button data-s="a">👤 Account</button><button data-s="s">💻 System</button><button data-s="r">🗄️ Storage</button></div><div class="setbody"></div></div>`;
+  const body=$('.setbody',w.body);
+  const pages={
+    p:()=>{body.innerHTML=`<h2>Personalization</h2><b>Wallpaper</b><div class="sw" id="sw1"></div><b>Accent color</b><div class="sw" id="sw2"></div><label><input type="checkbox" id="lm" ${settings.light?'checked':''}> Light mode</label>`;
+      WALLS.forEach((wl,i)=>{const d=document.createElement('div');d.style.background=wl;if(i===settings.wall)d.classList.add('on');d.onclick=()=>{settings.wall=i;saveSettings();pages.p()};$('#sw1',body).appendChild(d)});
+      ACCENTS.forEach(c=>{const d=document.createElement('div');d.className='cs';d.style.background=c;if(c===settings.acc)d.classList.add('on');d.onclick=()=>{settings.acc=c;saveSettings();pages.p()};$('#sw2',body).appendChild(d)});
+      $('#lm',body).onchange=e=>{settings.light=e.target.checked;saveSettings()}},
+    a:()=>{body.innerHTML=`<h2>Account</h2><p>Display name</p><input id="un" value="${esc(settings.user)}"> <button class="btn pri" id="usv">Save</button><p class="small">Doorbot knows you as: ${esc(BOT_NAME||'(not set — tell it "my name is …")')}</p>`;
+      $('#usv',body).onclick=()=>{settings.user=$('#un',body).value.trim()||'User';saveSettings();toast('Name updated')}},
+    s:()=>{body.innerHTML=`<h2>System</h2><div class="kv"><div>OS</div><div>DoorOS 1.0 "Threshold"</div><div>Browser</div><div>${esc(navigator.userAgent)}</div><div>Screen</div><div>${screen.width} × ${screen.height} @ ${devicePixelRatio}x</div><div>CPU threads</div><div>${navigator.hardwareConcurrency||'?'}</div><div>Memory</div><div>${navigator.deviceMemory?navigator.deviceMemory+' GB (approx.)':'unknown'}</div><div>Time zone</div><div>${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}</div><div>Secure context</div><div>${isSecureContext?'yes':'no (WebXR needs https or a local file)'}</div><div>WebXR</div><div id="xrs">checking…</div><div>WebGL</div><div>${(()=>{try{return document.createElement('canvas').getContext('webgl')?'available':'not available'}catch(e){return'no'}})()}</div></div>`;
+      if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{$('#xrs',body).textContent=ok?'immersive VR supported ✔':'WebXR present, no VR headset detected'}).catch(()=>{$('#xrs',body).textContent='blocked'});else $('#xrs',body).textContent='not available in this browser'},
+    r:()=>{let used=0;try{for(const k in localStorage)if(k.startsWith('door_'))used+=(localStorage.getItem(k)||'').length}catch(e){}
+      body.innerHTML=`<h2>Storage</h2><p>DoorOS keeps your files and settings in this browser's local storage.</p><div class="kv"><div>Used</div><div>${fmtSize(used*2)}</div><div>Files</div><div>${walk().length}</div></div><p><button class="btn" id="rst" style="border-color:#e5484d;color:#e5484d">Reset DoorOS (erase all files & settings)</button></p>`;
+      $('#rst',body).onclick=()=>{if(confirm('Erase everything in DoorOS?')){try{Object.keys(localStorage).filter(k=>k.startsWith('door_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()}}},
+  };
+  $$('.setnav button',w.body).forEach(b=>b.onclick=()=>{$$('.setnav button',w.body).forEach(x=>x.classList.remove('on'));b.classList.add('on');pages[b.dataset.s]()});pages.p();
+}
+
+/* ================= Vapor (game store) ================= */
+const STORE_GAMES=[
+  {id:'snake',name:'Snake',icon:'🐍',file:'snake.exe',src:EXE_SNAKE,bg:'linear-gradient(135deg,#065f46,#0f172a)',desc:'The classic. Eat, grow, don\'t bite yourself.'},
+  {id:'pong',name:'Door Pong',icon:'🏓',file:'pong.exe',src:EXE_PONG,bg:'linear-gradient(135deg,#831843,#0f172a)',desc:'Paddle battle against a surprisingly decent AI.'},
+  {id:'clicker',name:'Door Clicker',icon:'🚪',file:'clicker.exe',src:EXE_CLICK,bg:'linear-gradient(135deg,#4c1d95,#0f172a)',desc:'Open doors. Buy upgrades. Open more doors.'},
+  {id:'hello',name:'Hello DoorOS',icon:'👋',file:'hello.exe',src:EXE_HELLO,bg:'linear-gradient(135deg,#0e7490,#312e81)',desc:'A tiny demo program that proves DoorEXEs really run.'},
+];
+function openVapor(){
+  const w=openWindow({title:'Vapor',icon:'🎮',w:940,h:600,app:'vapor',single:'vapor'});if(w.existing)return;
+  w.body.innerHTML=`<div class="vap"><div class="vtop"><span class="vl">🎮 VAPOR</span><button data-v="lib" class="on">LIBRARY</button><button data-v="store">STORE</button><button data-v="vr">VR</button><span style="margin-left:auto" class="small">${esc(settings.user)}</span></div><div class="vbody"></div></div>`;
+  const vb=$('.vbody',w.body);let view='lib',selId='blockdoor';
+  const games=()=>{const list=[{id:'blockdoor',name:'BlockDoor',icon:'⛏️',kind:'Vapor Exclusive · 3D voxel sandbox · VR ready',bg:'linear-gradient(160deg,#5b8c32,#3b6a1f 50%,#6b4a2b)',play:()=>launch('blockdoor'),vr:true}];
+    walk().filter(p=>/\.exe$/i.test(p)).forEach(p=>{const n=getNode(p);const x=n.k==='doorexe'?parseDoorExe(n.d):null;list.push({id:p,path:p,name:x?.meta.name||p.split('/').pop(),icon:fileIcon(p,n),kind:n.k==='pe'?`Non-Vapor game · Windows ${n.m?.machine||''} executable`:'Non-Vapor game · DoorEXE',bg:n.k==='pe'?'linear-gradient(135deg,#7c2d12,#111827)':'linear-gradient(135deg,#1e3a8a,#111827)',play:()=>runExe(p)})});return list};
+  const ptime=id=>{const ms=(store.get('playtime',{})[id]||0);return ms<60000?(ms?'< 1 minute':'never played'):(ms/3600000>=1?(ms/3600000).toFixed(1)+' hours':Math.round(ms/60000)+' minutes')};
+  function render(){
+    $$('.vtop button',w.body).forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+    if(view==='lib'){const gs=games();if(!gs.find(g=>g.id===selId))selId='blockdoor';const g=gs.find(x=>x.id===selId);
+      vb.innerHTML=`<div class="vlist"><div class="lh">VAPOR GAMES</div></div><div class="vdet"><div class="vban" style="background:${g.bg}">${esc(g.name)}<span class="big">${g.icon}</span></div><div class="vplay"><button>▶ PLAY</button>${g.vr?'<button style="background:linear-gradient(90deg,#a78bfa,#6d28d9)" class="vrp">🥽 PLAY IN VR</button>':''}<div><div class="small">PLAY TIME</div>${ptime(g.path||g.id)}</div></div><div class="vinfo"><b>${esc(g.kind)}</b><br>${g.path?'Location: '+esc(g.path.replace('/home/user','~')):'Build, mine and explore a block world. Works with keyboard + mouse, or a real VR headset via VaporVR.'}<br><br><button class="btn addg">＋ Add a game (.exe)…</button></div></div>`;
+      const vl=$('.vlist',vb);gs.forEach((x,i)=>{if(i===1)vl.insertAdjacentHTML('beforeend','<div class="lh">NON-VAPOR GAMES (your .exe files)</div>');const d=document.createElement('div');d.className='li'+(x.id===selId?' on':'');d.innerHTML=`<span>${x.icon}</span>${esc(x.name)}`;d.onclick=()=>{selId=x.id;render()};vl.appendChild(d)});
+      $('.vplay button',vb).onclick=g.play;const vrp=$('.vrp',vb);if(vrp)vrp.onclick=()=>launch('blockdoor',{vr:true});$('.addg',vb).onclick=()=>pickFiles('/home/user/Programs','.exe');
+    }else if(view==='store'){vb.innerHTML='<div class="vstore" style="flex:1"></div>';const st=$('.vstore',vb);
+      STORE_GAMES.forEach(g=>{const p='/home/user/Programs/'+g.file;const inst=!!getNode(p);const c=document.createElement('div');c.className='vcard';c.innerHTML=`<div class="vb" style="background:${g.bg}">${g.icon}</div><div class="vc"><b style="color:#fff">${g.name}</b><div class="small" style="color:#8f98a0">${g.desc}</div><div style="margin-top:6px;color:#beee11">Free</div><button ${inst?'disabled':''}>${inst?'In library':'Install'}</button></div>`;
+        $('button',c).onclick=()=>{putNode(p,F(g.src,'doorexe'));toast(g.name+' installed to ~/Programs');render()};st.appendChild(c)});
+    }else{vb.innerHTML=`<div class="vinfo" style="flex:1"><h2 style="color:#fff">🥽 VaporVR</h2><p>Use a real VR headset with DoorOS. Open this file in your headset's browser (for example the Meta Quest Browser), then launch VaporVR and press "Enter VR".</p><button class="btn pri" id="ovr">Open VaporVR</button> <button class="btn" id="obd">Play BlockDoor in VR</button></div>`;
+      $('#ovr',vb).onclick=()=>launch('vaporvr');$('#obd',vb).onclick=()=>launch('blockdoor',{vr:true})}
+  }
+  $$('.vtop button',w.body).forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+  fsListeners.add(render);w.onClose(()=>fsListeners.delete(render));render();
+}
+
+/* ================= 3D: shared ================= */
+let threeP=null;
+function loadThree(){if(window.THREE)return Promise.resolve();if(threeP)return threeP;threeP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=res;s.onerror=()=>{threeP=null;rej(Error('three.js failed to load'))};document.head.appendChild(s)});return threeP}
+async function enterVR(renderer){
+  if(!navigator.xr){toast('WebXR is not available in this browser. Open DoorOS in your headset\'s browser.');return null}
+  const ok=await navigator.xr.isSessionSupported('immersive-vr').catch(()=>false);
+  if(!ok){toast('No VR headset detected. Open DoorOS in your headset\'s browser to use real VR.');return null}
+  try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);return s}
+  catch(e){toast('Could not start VR: '+e.message);return null}
+}
+function sizeRenderer(renderer,camera,el){const r=el.getBoundingClientRect();if(r.width<2||r.height<2||renderer.xr.isPresenting)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
+
+/* ================= BlockDoor (voxel game) ================= */
+function openBlockDoor(opts){
+  opts=opts||{};
+  const w=openWindow({title:'BlockDoor',icon:'⛏️',w:920,h:600,app:'blockdoor'});
+  w.body.innerHTML='<div class="bd"><div class="bdload">Loading 3D engine…</div></div>';
+  const t0=Date.now();w.onClose(()=>{const pt=store.get('playtime',{});pt.blockdoor=(pt.blockdoor||0)+(Date.now()-t0);store.set('playtime',pt)});
+  loadThree().then(()=>initBlockDoor(w,opts)).catch(()=>{const l=$('.bdload',w.body);if(l)l.textContent='Could not load the 3D engine (three.js from cdnjs.cloudflare.com). Connect to the internet and open BlockDoor again.'});
+}
+function initBlockDoor(w,opts){
+  if(!document.body.contains(w.el))return;
+  const T=THREE,root=$('.bd',w.body);
+  root.innerHTML=`<canvas></canvas><div class="cross">+</div><div class="hotbar"></div><div class="bdhud"></div><div class="bdover"><h2>⛏️ BlockDoor</h2><p>Click to play</p><p class="small" style="color:#ddd;max-width:440px">WASD move · Space jump · Shift sprint · Left click break · Right click place · 1-9 or mouse wheel pick block · Esc to release the mouse</p><button class="btn pri vrbtn" style="margin-top:8px">🥽 Enter VR</button><p class="small" style="color:#bbb">VR: left stick move · right stick turn · trigger break · grip place · A jump · X next block</p></div>`;
+  const canvas=$('canvas',root),over=$('.bdover',root),hud=$('.bdhud',root),hot=$('.hotbar',root);
+  const renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.xr.enabled=true;
+  const scene=new T.Scene();const sky=new T.Color('#8ec5ff');scene.background=sky;scene.fog=new T.Fog(sky,28,64);
+  const camera=new T.PerspectiveCamera(75,1,0.05,300);const rig=new T.Group();rig.add(camera);camera.position.set(0,1.62,0);scene.add(rig);
+  scene.add(new T.HemisphereLight(0xffffff,0x5a6b7a,0.75));const sun=new T.DirectionalLight(0xffffff,0.7);sun.position.set(40,80,25);scene.add(sun);
+  // world
+  const W=48,H=30,Dp=48,data=new Uint8Array(W*H*Dp);const ix=(x,y,z)=>x+W*(z+Dp*y);
+  const get=(x,y,z)=>(x<0||y<0||z<0||x>=W||y>=H||z>=Dp)?0:data[ix(x,y,z)];const set=(x,y,z,v)=>{if(x>=0&&y>=0&&z>=0&&x<W&&y<H&&z<Dp)data[ix(x,y,z)]=v};
+  const seed=Math.floor(Math.random()*1e6);
+  const hash=(x,z,s)=>{let h=(Math.imul(x,374761393)+Math.imul(z,668265263)+Math.imul(s,1442695041))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+  const vn=(x,z,s)=>{const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);const a=hash(xi,zi,s),b=hash(xi+1,zi,s),c=hash(xi,zi+1,s),d=hash(xi+1,zi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v};
+  for(let x=0;x<W;x++)for(let z=0;z<Dp;z++){
+    const h=Math.floor(7+vn(x/13,z/13,seed)*9+vn(x/5,z/5,seed+7)*3);
+    for(let y=0;y<=h;y++){let t=3;if(y===h)t=h<=9?6:1;else if(y>h-3)t=h<=9?6:2;set(x,y,z,t)}
+  }
+  for(let x=3;x<W-3;x++)for(let z=3;z<Dp-3;z++){
+    let top=H-1;while(top>0&&!get(x,top,z))top--;
+    if(get(x,top,z)===1&&hash(x,z,seed+99)<0.018){const th=4+Math.floor(hash(z,x,seed)*2);for(let y=1;y<=th;y++)set(x,top+y,z,4);
+      for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=th-1;dy<=th+1;dy++){if(Math.abs(dx)+Math.abs(dz)+(dy>th?1:0)>3)continue;if(!get(x+dx,top+dy,z+dz))set(x+dx,top+dy,z+dz,5)}}
+  }
+  // textures
+  const BL=[null,{n:'Grass',c:[95,159,53]},{n:'Dirt',c:[134,96,67]},{n:'Stone',c:[128,128,128]},{n:'Log',c:[105,82,50],stripe:1},{n:'Leaves',c:[58,128,42]},{n:'Sand',c:[219,207,163]},{n:'Planks',c:[182,146,92],plank:1},{n:'Brick',c:[156,74,58],brick:1},{n:'Glass',c:[205,232,255],glass:1}];
+  const icons=[];
+  const mats=BL.map((b,i)=>{if(!b)return null;const cv=document.createElement('canvas');cv.width=cv.height=16;const g=cv.getContext('2d');
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++){const n=(Math.random()-.5)*(b.glass?0:34);g.fillStyle=`rgb(${b.c[0]+n|0},${b.c[1]+n|0},${b.c[2]+n|0})`;g.fillRect(x,y,1,1)}
+    g.fillStyle='rgba(0,0,0,.25)';if(b.stripe)for(let x=1;x<16;x+=4)g.fillRect(x,0,1,16);if(b.plank)for(let y=3;y<16;y+=4)g.fillRect(0,y,16,1);
+    if(b.brick){for(let y=3;y<16;y+=4)g.fillRect(0,y,16,1);for(let y=0;y<16;y+=4)for(let x=(y/4%2)*4;x<16;x+=8)g.fillRect(x,y,1,3)}
+    if(b.glass){g.clearRect(2,2,12,12);g.fillStyle='rgba(205,232,255,.25)';g.fillRect(2,2,12,12);g.fillStyle='rgba(255,255,255,.8)';g.fillRect(4,4,2,1);g.fillRect(4,5,1,2)}
+    if(i===1){g.fillStyle='rgba(30,80,20,.35)';for(let k=0;k<20;k++)g.fillRect(Math.random()*16|0,Math.random()*16|0,1,1)}
+    icons[i]=cv.toDataURL();const tx=new T.CanvasTexture(cv);tx.magFilter=T.NearestFilter;tx.minFilter=T.NearestFilter;
+    return new T.MeshLambertMaterial({map:tx,transparent:!!b.glass,opacity:b.glass?.9:1,alphaTest:b.glass?.05:0})});
+  const geo=new T.BoxGeometry(1,1,1);let meshes=[];
+  const see=t=>t===0||t===9||t===5;
+  function rebuild(){
+    meshes.forEach(m=>{scene.remove(m);if(m.dispose)m.dispose()});meshes=[];
+    const lists=BL.map(()=>[]);
+    for(let y=0;y<H;y++)for(let z=0;z<Dp;z++)for(let x=0;x<W;x++){const t=data[ix(x,y,z)];if(!t)continue;
+      const nb=[x+1<W?get(x+1,y,z):0,x>0?get(x-1,y,z):0,get(x,y+1,z),y>0?get(x,y-1,z):3,z+1<Dp?get(x,y,z+1):0,z>0?get(x,y,z-1):0];
+      if(nb.some(n=>see(n)&&n!==t))lists[t].push(x,y,z)}
+    const m4=new T.Matrix4();
+    lists.forEach((l,t)=>{if(!t||!l.length)return;const im=new T.InstancedMesh(geo,mats[t],l.length/3);for(let i=0;i<l.length;i+=3){m4.makeTranslation(l[i]+.5,l[i+1]+.5,l[i+2]+.5);im.setMatrixAt(i/3,m4)}im.frustumCulled=false;scene.add(im);meshes.push(im)});
+  }
+  rebuild();let dirty=false;
+  const hl=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.01,1.01,1.01)),new T.LineBasicMaterial({color:0x000000}));hl.visible=false;scene.add(hl);
+  // player
+  const P={x:W/2+.5,y:H,z:Dp/2+.5,vy:0,ground:false};
+  const solid=(x,y,z)=>{if(x<0||z<0||x>=W||z>=Dp||y<0)return true;if(y>=H)return false;return data[ix(x,y,z)]>0};
+  const collides=(px,py,pz)=>{const r=.3;for(let x=Math.floor(px-r);x<=Math.floor(px+r);x++)for(let y=Math.floor(py);y<=Math.floor(py+1.75);y++)for(let z=Math.floor(pz-r);z<=Math.floor(pz+r);z++)if(solid(x,y,z))return true;return false};
+  const spawn=()=>{P.x=W/2+.5;P.z=Dp/2+.5;let y=H-1;while(y>0&&!get(Math.floor(P.x),y,Math.floor(P.z)))y--;P.y=y+1.01;P.vy=0};spawn();
+  let yaw=0,pitch=0,sel=1,turnLock=false,xBtn=false,lastCtrl=null;const K={};
+  function ray(ox,oy,oz,dx,dy,dz,max){let x=Math.floor(ox),y=Math.floor(oy),z=Math.floor(oz);const sx=Math.sign(dx),sy=Math.sign(dy),sz=Math.sign(dz);
+    const tdx=dx?Math.abs(1/dx):Infinity,tdy=dy?Math.abs(1/dy):Infinity,tdz=dz?Math.abs(1/dz):Infinity;
+    let tx=dx>0?(x+1-ox)*tdx:dx<0?(ox-x)*tdx:Infinity,ty=dy>0?(y+1-oy)*tdy:dy<0?(oy-y)*tdy:Infinity,tz=dz>0?(z+1-oz)*tdz:dz<0?(oz-z)*tdz:Infinity;
+    let px=x,py=y,pz=z,t=0;for(let i=0;i<64&&t<=max;i++){if(get(x,y,z))return{x,y,z,px,py,pz};px=x;py=y;pz=z;if(tx<ty&&tx<tz){x+=sx;t=tx;tx+=tdx}else if(ty<tz){y+=sy;t=ty;ty+=tdy}else{z+=sz;t=tz;tz+=tdz}}return null}
+  const tmpO=new T.Vector3(),tmpD=new T.Vector3();
+  function aim(){if(renderer.xr.isPresenting&&lastCtrl){tmpO.setFromMatrixPosition(lastCtrl.matrixWorld);tmpD.set(0,0,-1).transformDirection(lastCtrl.matrixWorld)}else{camera.getWorldPosition(tmpO);camera.getWorldDirection(tmpD)}return ray(tmpO.x,tmpO.y,tmpO.z,tmpD.x,tmpD.y,tmpD.z,renderer.xr.isPresenting?8:6)}
+  function act(kind){const h=aim();if(!h)return;
+    if(kind==='break'){if(h.y===0)return;set(h.x,h.y,h.z,0)}else{if(h.py>=H||h.px<0||h.pz<0||h.px>=W||h.pz>=Dp)return;set(h.px,h.py,h.pz,sel);if(collides(P.x,P.y,P.z)){set(h.px,h.py,h.pz,0);return}}
+    dirty=true}
+  function renderHot(){hot.innerHTML='';for(let i=1;i<BL.length;i++){const d=document.createElement('div');d.style.backgroundImage=`url(${icons[i]})`;if(i===sel)d.classList.add('on');d.innerHTML=`<span>${i}</span>`;d.title=BL[i].n;d.onclick=()=>{sel=i;renderHot()};hot.appendChild(d)}}renderHot();
+  // VR controllers
+  const ctrls=[0,1].map(i=>{const c=renderer.xr.getController(i);const lg=new T.BufferGeometry().setFromPoints([new T.Vector3(0,0,0),new T.Vector3(0,0,-8)]);c.add(new T.Line(lg,new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.6})));
+    const tip=new T.Mesh(new T.BoxGeometry(.05,.05,.12),new T.MeshLambertMaterial({color:0x2dd4bf}));c.add(tip);rig.add(c);
+    c.addEventListener('selectstart',()=>{lastCtrl=c;act('break')});c.addEventListener('squeezestart',()=>{lastCtrl=c;act('place')});c.addEventListener('connected',()=>{if(!lastCtrl)lastCtrl=c});return c});
+  renderer.xr.addEventListener('sessionstart',()=>{over.style.display='none';if(document.pointerLockElement===canvas)document.exitPointerLock();camera.rotation.set(0,0,0);toast('🥽 BlockDoor VR started')});
+  renderer.xr.addEventListener('sessionend',()=>{over.style.display='';camera.position.set(0,1.62,0);sizeRenderer(renderer,camera,root)});
+  // input
+  const onMouse=e=>{if(document.pointerLockElement!==canvas)return;yaw-=e.movementX*.0025;pitch=Math.max(-1.55,Math.min(1.55,pitch-e.movementY*.0025))};
+  const onKD=e=>{if(document.pointerLockElement!==canvas)return;K[e.code]=true;if(/^Digit[1-9]$/.test(e.code)){sel=+e.code.slice(5);renderHot()}if(e.code==='Space')e.preventDefault()};
+  const onKU=e=>{K[e.code]=false};
+  const onPL=()=>{const l=document.pointerLockElement===canvas;if(!renderer.xr.isPresenting)over.style.display=l?'none':'';if(!l)for(const k in K)K[k]=false};
+  document.addEventListener('mousemove',onMouse);window.addEventListener('keydown',onKD);window.addEventListener('keyup',onKU);document.addEventListener('pointerlockchange',onPL);
+  over.addEventListener('click',e=>{if(e.target.closest('.vrbtn'))return;canvas.requestPointerLock()});
+  $('.vrbtn',root).onclick=e=>{e.stopPropagation();enterVR(renderer)};
+  canvas.addEventListener('mousedown',e=>{if(document.pointerLockElement!==canvas){canvas.requestPointerLock();return}if(e.button===0)act('break');else if(e.button===2)act('place')});
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+  canvas.addEventListener('wheel',e=>{e.preventDefault();sel=((sel-1+(e.deltaY>0?1:-1)+9)%9)+1;renderHot()},{passive:false});
+  const ro=new ResizeObserver(()=>sizeRenderer(renderer,camera,root));ro.observe(root);sizeRenderer(renderer,camera,root);
+  // loop
+  const fw=new T.Vector3();let last=performance.now(),fps=0,fc=0,ft=0;
+  renderer.setAnimationLoop(()=>{
+    const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;fc++;ft+=dt;if(ft>=.5){fps=Math.round(fc/ft);fc=0;ft=0}
+    let ixv=0,izv=0,jump=false,sprint=false;const xr=renderer.xr.isPresenting;
+    if(document.pointerLockElement===canvas){if(K.KeyW)izv+=1;if(K.KeyS)izv-=1;if(K.KeyA)ixv-=1;if(K.KeyD)ixv+=1;jump=!!K.Space;sprint=!!(K.ShiftLeft||K.ShiftRight)}
+    if(xr){const s=renderer.xr.getSession();for(const src of s.inputSources){const gp=src.gamepad;if(!gp||gp.axes.length<4)continue;const ax=gp.axes[2],ay=gp.axes[3];
+      if(src.handedness==='left'){if(Math.abs(ax)>.15)ixv+=ax;if(Math.abs(ay)>.15)izv-=ay;const xb=!!gp.buttons[4]?.pressed;if(xb&&!xBtn){sel=sel%9+1;renderHot()}xBtn=xb}
+      else{if(Math.abs(ax)>.7){if(!turnLock){yaw-=Math.sign(ax)*Math.PI/6;turnLock=true}}else turnLock=false;if(gp.buttons[4]?.pressed)jump=true}}}
+    rig.rotation.y=yaw;if(!xr)camera.rotation.set(pitch,0,0);rig.updateMatrixWorld(true);
+    camera.getWorldDirection(fw);fw.y=0;if(fw.lengthSq()<1e-6)fw.set(-Math.sin(yaw),0,-Math.cos(yaw));fw.normalize();
+    let mx=fw.x*izv-fw.z*ixv,mz=fw.z*izv+fw.x*ixv;const l=Math.hypot(mx,mz);if(l>1){mx/=l;mz/=l}
+    const sp=sprint?6.5:4.3;
+    if(jump&&P.ground){P.vy=7.6;P.ground=false}P.vy=Math.max(-30,P.vy-22*dt);
+    const nx=P.x+mx*sp*dt;if(!collides(nx,P.y,P.z))P.x=nx;const nz=P.z+mz*sp*dt;if(!collides(P.x,P.y,nz))P.z=nz;
+    const ny=P.y+P.vy*dt;if(collides(P.x,ny,P.z)){if(P.vy<0){P.ground=true;const sn=Math.floor(ny)+1;if(sn<=P.y+.01&&!collides(P.x,sn,P.z))P.y=sn}P.vy=0}else{P.y=ny;P.ground=false}
+    if(P.y<-20)spawn();
+    rig.position.set(P.x,P.y,P.z);rig.updateMatrixWorld(true);
+    if(dirty){rebuild();dirty=false}
+    const h=aim();if(h){hl.visible=true;hl.position.set(h.x+.5,h.y+.5,h.z+.5)}else hl.visible=false;
+    hud.textContent=`BlockDoor  ${fps} fps\nXYZ ${P.x.toFixed(1)} ${P.y.toFixed(1)} ${P.z.toFixed(1)}\nBlock: ${BL[sel].n}${xr?'\n🥽 VR mode':''}`;
+    renderer.render(scene,camera);
+  });
+  w.onClose(()=>{renderer.setAnimationLoop(null);const s=renderer.xr.getSession();if(s)s.end().catch(()=>{});ro.disconnect();document.removeEventListener('mousemove',onMouse);window.removeEventListener('keydown',onKD);window.removeEventListener('keyup',onKU);document.removeEventListener('pointerlockchange',onPL);if(document.pointerLockElement===canvas)document.exitPointerLock();renderer.dispose()});
+  if(opts.vr)enterVR(renderer);
+}
+
+/* ================= VaporVR (VR home) ================= */
+function openVaporVR(){
+  const w=openWindow({title:'VaporVR',icon:'🥽',w:900,h:560,app:'vaporvr',single:'vaporvr'});if(w.existing)return;
+  w.body.innerHTML=`<div class="vvr"><div class="vvrside"><h3>🥽 VaporVR</h3><div class="vstat">Checking for a VR headset…</div><button class="btn pri" id="vv1">Enter VR Home</button><button class="btn" id="vv2">⛏️ Play BlockDoor in VR</button><div class="small" style="color:#9aa3c7;line-height:1.6"><b>In VR:</b> left stick to move, right stick to snap-turn, trigger to pop cubes.<br><b>No headset?</b> Drag the preview to look around and click cubes.<br><br>Real VR needs a WebXR browser (like Meta Quest Browser) and DoorOS opened as a local file or over https.</div><div class="vstat" id="vscore">Cubes popped: 0</div></div><div class="vvrview"><div class="bdload">Loading 3D engine…</div></div></div>`;
+  const stat=$('.vstat',w.body);
+  if(!navigator.xr)stat.textContent='⚪ WebXR not available in this browser — preview mode.';
+  else navigator.xr.isSessionSupported('immersive-vr').then(ok=>{stat.innerHTML=ok?'✅ <b>VR headset ready</b> — press Enter VR Home.':'⚪ No headset detected — preview mode.'}).catch(()=>{stat.textContent='⚪ WebXR blocked here — preview mode.'});
+  $('#vv2',w.body).onclick=()=>launch('blockdoor',{vr:true});
+  loadThree().then(()=>{if(!document.body.contains(w.el))return;
+    const T=THREE,view=$('.vvrview',w.body);view.innerHTML='<canvas></canvas>';const canvas=$('canvas',view);
+    const renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.xr.enabled=true;
+    const scene=new T.Scene();scene.background=new T.Color('#070a18');scene.fog=new T.Fog('#070a18',18,60);
+    const camera=new T.PerspectiveCamera(70,1,.05,200);const rig=new T.Group();rig.add(camera);camera.position.set(0,1.6,3);scene.add(rig);
+    scene.add(new T.HemisphereLight(0x8899ff,0x221133,.8));const pl=new T.PointLight(0x2dd4bf,1.4,30);pl.position.set(0,5,0);scene.add(pl);
+    const floor=new T.Mesh(new T.CircleGeometry(30,64),new T.MeshLambertMaterial({color:0x101830}));floor.rotation.x=-Math.PI/2;scene.add(floor);
+    const grid=new T.GridHelper(60,60,0x2dd4bf,0x1e2a4a);grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
+    const sg=new T.BufferGeometry(),sp=[];for(let i=0;i<1500;i++){const v=new T.Vector3().randomDirection?new T.Vector3().randomDirection():new T.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize();if(v.y<-.05)v.y*=-1;v.multiplyScalar(80);sp.push(v.x,v.y,v.z)}sg.setAttribute('position',new T.Float32BufferAttribute(sp,3));scene.add(new T.Points(sg,new T.PointsMaterial({color:0xffffff,size:.25})));
+    // door portal
+    const dmat=new T.MeshLambertMaterial({color:0x2dd4bf,emissive:0x0f5f58});[[-1,2,.25,4],[1,2,.25,4],[0,4,2.25,.25]].forEach(([x,y,wd,ht])=>{const b=new T.Mesh(new T.BoxGeometry(wd,ht,.25),dmat);b.position.set(x,y,-8);scene.add(b)});
+    const glow=new T.Mesh(new T.PlaneGeometry(1.75,3.9),new T.MeshBasicMaterial({color:0x818cf8,transparent:true,opacity:.35}));glow.position.set(0,2,-8);scene.add(glow);
+    // panel
+    const pc=document.createElement('canvas');pc.width=1024;pc.height=512;const pg=pc.getContext('2d');const ptx=new T.CanvasTexture(pc);
+    let score=0;const drawPanel=()=>{pg.fillStyle='rgba(10,14,32,.92)';pg.fillRect(0,0,1024,512);pg.strokeStyle='#2dd4bf';pg.lineWidth=8;pg.strokeRect(8,8,1008,496);pg.fillStyle='#fff';pg.font='bold 72px sans-serif';pg.fillText('Welcome to VaporVR',60,130);pg.font='40px sans-serif';pg.fillStyle='#9fb3ff';pg.fillText('DoorOS VR Home · '+new Date().toLocaleTimeString(),60,210);pg.fillStyle='#fff';pg.fillText('Point at a cube and pull the trigger.',60,300);pg.fillStyle='#2dd4bf';pg.font='bold 56px sans-serif';pg.fillText('Cubes popped: '+score,60,410);ptx.needsUpdate=true};drawPanel();
+    const panel=new T.Mesh(new T.PlaneGeometry(4,2),new T.MeshBasicMaterial({map:ptx,transparent:true}));panel.position.set(-4.5,2,-5);panel.rotation.y=.6;scene.add(panel);
+    // cubes
+    const cubes=[];for(let i=0;i<14;i++){const a=i/14*Math.PI*2;const m=new T.Mesh(new T.BoxGeometry(.45,.45,.45),new T.MeshLambertMaterial({color:new T.Color().setHSL(i/14,.7,.55)}));m.position.set(Math.cos(a)*4,1.2+Math.random()*1.2,Math.sin(a)*4-1);m.userData={base:m.position.y,ph:Math.random()*6,pop:0};scene.add(m);cubes.push(m)}
+    const rc=new T.Raycaster();
+    const pop=c=>{c.material.color.setHSL(Math.random(),.75,.6);c.userData.pop=1;score++;drawPanel();$('#vscore',w.body).textContent='Cubes popped: '+score;beep(500+Math.random()*600,.12)};
+    const tryHit=(o,d)=>{rc.set(o,d);const h=rc.intersectObjects(cubes)[0];if(h)pop(h.object)};
+    [0,1].forEach(i=>{const c=renderer.xr.getController(i);c.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-6)]),new T.LineBasicMaterial({color:0xffffff})));rig.add(c);
+      c.addEventListener('selectstart',()=>{const o=new T.Vector3().setFromMatrixPosition(c.matrixWorld),d=new T.Vector3(0,0,-1).transformDirection(c.matrixWorld);tryHit(o,d)})});
+    // desktop preview controls
+    let yaw=0,pitch=0,drag=null;
+    canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:false}});
+    canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;yaw-=dx*.005;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*.005));drag.x=e.clientX;drag.y=e.clientY});
+    canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const r=canvas.getBoundingClientRect();rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},camera);const h=rc.intersectObjects(cubes)[0];if(h)pop(h.object)}drag=null});
+    $('#vv1',w.body).onclick=()=>enterVR(renderer);
+    renderer.xr.addEventListener('sessionstart',()=>{camera.rotation.set(0,0,0);rig.position.set(0,0,2)});
+    renderer.xr.addEventListener('sessionend',()=>{rig.position.set(0,0,0);camera.position.set(0,1.6,3);sizeRenderer(renderer,camera,view)});
+    const ro=new ResizeObserver(()=>sizeRenderer(renderer,camera,view));ro.observe(view);sizeRenderer(renderer,camera,view);
+    let turnLock=false,last=performance.now(),pt=0;const fw=new T.Vector3();
+    renderer.setAnimationLoop(t=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
+      cubes.forEach(c=>{c.rotation.x+=dt*.6;c.rotation.y+=dt*.9;c.position.y=c.userData.base+Math.sin(t/700+c.userData.ph)*.15;const p=c.userData.pop;if(p>0){c.userData.pop=Math.max(0,p-dt*2.5);c.scale.setScalar(1+Math.sin(p*Math.PI)*.8)}});
+      glow.material.opacity=.25+Math.sin(t/500)*.12;pt+=dt;if(pt>1){pt=0;drawPanel()}
+      if(renderer.xr.isPresenting){const s=renderer.xr.getSession();for(const src of s.inputSources){const gp=src.gamepad;if(!gp||gp.axes.length<4)continue;const ax=gp.axes[2],ay=gp.axes[3];
+          if(src.handedness==='left'){camera.getWorldDirection(fw);fw.y=0;fw.normalize();const mx=fw.x*-ay-fw.z*ax,mz=fw.z*-ay+fw.x*ax;if(Math.abs(ax)>.15||Math.abs(ay)>.15){rig.position.x+=mx*2.5*dt;rig.position.z+=mz*2.5*dt}}
+          else{if(Math.abs(ax)>.7){if(!turnLock){rig.rotation.y-=Math.sign(ax)*Math.PI/6;turnLock=true}}else turnLock=false}}}
+      else{camera.rotation.set(pitch,yaw,0,'YXZ')}
+      renderer.render(scene,camera)});
+    w.onClose(()=>{renderer.setAnimationLoop(null);const s=renderer.xr.getSession();if(s)s.end().catch(()=>{});ro.disconnect();renderer.dispose()});
+  }).catch(()=>{const l=$('.bdload',w.body);if(l)l.textContent='Could not load the 3D engine (three.js from cdnjs). Connect to the internet and reopen VaporVR.'});
+}
+
+/* ================= session: boot, lock, power ================= */
+function lockScreen(){closeFlyouts();const l=$('#lock');l.classList.remove('login');l.style.display='flex'}
+function unlockStep(){const l=$('#lock');if(!l.classList.contains('login')){l.classList.add('login');setTimeout(()=>$('#lkgo').focus(),50);return}
+  l.style.display='none';$('#desktop').style.display='block';if(!store.get('welcomed',false)){store.set('welcomed',true);setTimeout(()=>openPath('/home/user/Desktop/Welcome.txt'),300)}}
+$('#lock').addEventListener('click',e=>{if(e.target.id==='lkgo')return;if(!$('#lock').classList.contains('login'))unlockStep()});
+$('#lkgo').onclick=()=>unlockStep();
+document.addEventListener('keydown',e=>{if($('#lock').style.display==='flex'){if(e.key==='Enter'||!$('#lock').classList.contains('login'))unlockStep();return}
+  if(e.key==='Escape')closeFlyouts();
+  if(e.ctrlKey&&e.altKey&&e.key.toLowerCase()==='t'){e.preventDefault();launch('terminal')}});
+function shutdown(){for(const w of [...WINS.values()])w.close();$('#desktop').style.display='none';$('#off').style.display='flex'}
+$('#off').onclick=()=>location.reload();
+
+$('#startbtn').innerHTML=DOOR_SVG;
+$('#startbtn').onclick=()=>{const s=$('#start');const o=!s.classList.contains('open');closeFlyouts();if(o){buildStart();$('#ssearch').value='';startSearch('');s.classList.add('open');setTimeout(()=>$('#ssearch').focus(),50)}};
+$('#searchbtn').onclick=()=>$('#startbtn').onclick();
+$('#ssearch').oninput=e=>startSearch(e.target.value);
+$('#ssearch').onkeydown=e=>{if(e.key==='Enter'){const b=$('#sres .srow');if(b)b.click()}};
+$('#tray').onclick=()=>{const c=$('#cal');const o=!c.classList.contains('open');closeFlyouts();if(o){calMonth=null;renderCal();c.classList.add('open')}};
+$('#powbtn').onclick=e=>{e.stopPropagation();$('#pmenu').classList.toggle('open')};
+$('#pmenu').onclick=e=>{const p=e.target.closest('button')?.dataset.p;if(p==='lock')lockScreen();if(p==='restart')location.reload();if(p==='off')shutdown()};
+$('#desktop').addEventListener('contextmenu',e=>{if(e.target.closest('.win')||e.target.closest('#taskbar')||e.target.closest('.flyout'))return;e.preventDefault();
+  showCtx(e.clientX,e.clientY,[{label:'📄 New text file',fn:()=>openNotepad(newText('/home/user/Desktop'))},{label:'📁 New folder',fn:()=>newFolder('/home/user/Desktop')},{label:'⇪ Import files…',fn:()=>pickFiles('/home/user/Desktop')},'-',{label:'⌨️ Open Terminal',fn:()=>launch('terminal')},{label:'🎨 Personalize',fn:()=>launch('settings')},{label:'🔄 Refresh',fn:renderDesktop}])});
+$('#desktop').addEventListener('click',e=>{if(e.target.id==='desktop'||e.target.id==='icons'||e.target.id==='windows')$$('.dicon').forEach(x=>x.classList.remove('sel'))});
+$('#desktop').addEventListener('dragover',e=>e.preventDefault());
+$('#desktop').addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length)importFiles(e.dataTransfer.files,'/home/user/Desktop')});
+window.addEventListener('online',tick);window.addEventListener('offline',tick);
+
+applySettings();renderDesktop();renderTaskbar();tick();setInterval(tick,1000);
+setTimeout(()=>{$('#boot').style.opacity=0;setTimeout(()=>{$('#boot').remove();lockScreen()},600)},1700);
+</script>
+</body>
+</html>
